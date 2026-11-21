@@ -24,9 +24,9 @@ output "ssh_command" {
   value       = "ssh -i ~/.ssh/${var.key_pair_name}.pem ec2-user@${aws_instance.main.public_ip}"
 }
 
-output "db_secret_arn" {
-  description = "Secrets Manager secret ARN for database credentials"
-  value       = aws_secretsmanager_secret.db_credentials.arn
+output "db_password_parameter" {
+  description = "SSM Parameter Store name for database password (SecureString)"
+  value       = aws_ssm_parameter.db_password.name
 }
 
 output "vpc_id" {

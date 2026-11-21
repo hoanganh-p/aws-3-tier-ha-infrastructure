@@ -1,12 +1,17 @@
 # ─── EC2 Instance ───────────────────────────────────────────────────────────────
-# Data source for latest Amazon Linux 2023 AMI
+# Data source for latest Amazon Linux 2023 AMI (ARM64 for Graviton/t4g)
 data "aws_ami" "amazon_linux_2023" {
   most_recent = true
   owners      = ["amazon"]
 
   filter {
     name   = "name"
-    values = ["al2023-ami-*-x86_64"]
+    values = ["al2023-ami-*-arm64"]
+  }
+
+  filter {
+    name   = "architecture"
+    values = ["arm64"]
   }
 }
 
@@ -36,7 +41,7 @@ resource "aws_instance" "main" {
   user_data_replace_on_change = true
 
   root_block_device {
-    volume_size = 20
+    volume_size = var.volume_size
     volume_type = "gp3"
     encrypted   = true
     delete_on_termination = true
@@ -44,7 +49,8 @@ resource "aws_instance" "main" {
 
   user_data = templatefile("${path.module}/user_data.sh.tftpl", {
     ecr_repository_id = var.ecr_repository_id
-    db_secret_arn     = aws_secretsmanager_secret.db_credentials.arn
+    db_password_param = "/todo-app/db/password"
+    metrics_interval  = var.metrics_interval
   })
 
   tags = {
@@ -53,8 +59,7 @@ resource "aws_instance" "main" {
 
   # Ensure dependencies are created first
   depends_on = [
-    aws_nat_gateway.main,
-    aws_secretsmanager_secret_version.db_credentials,
+    aws_ssm_parameter.db_password,
     aws_ssm_parameter.db_name,
     aws_ssm_parameter.db_port,
     aws_ssm_parameter.api_url,

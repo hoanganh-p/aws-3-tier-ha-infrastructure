@@ -42,4 +42,11 @@ jobs:
 
       - name: Terraform Destroy
         working-directory: ./terraform
-        run: terraform destroy -var="key_pair_name=${{ vars.KEY_PAIR_NAME }}" -auto-approve
+        run: |
+          terraform destroy \
+            -var="key_pair_name=${{ vars.KEY_PAIR_NAME }}" \
+            -var="ecr_repository_id=${{ vars.ECR_REPOSITORY }}" \
+            -var="nat_gateways=0" \
+            -var="volume_size=10" \
+            -var="metrics_interval=300" \
+            -auto-approve

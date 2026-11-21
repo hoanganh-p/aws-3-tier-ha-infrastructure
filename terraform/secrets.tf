@@ -1,29 +1,21 @@
-# ─── Secrets Manager & SSM Parameters ───────────────────────────────────────────
+# ─── SSM Parameters (Secrets & Config) ────────────────────────────────────────────
 # Random password for database
 resource "random_password" "db_password" {
   length  = 32
   special = true
 }
 
-# Secrets Manager secret for DB credentials
-resource "aws_secretsmanager_secret" "db_credentials" {
-  name        = "DbSecret"
-  description = "Database credentials for Todo App"
+# SSM SecureString parameter for DB password (free alternative to Secrets Manager)
+resource "aws_ssm_parameter" "db_password" {
+  name  = "/todo-app/db/password"
+  type  = "SecureString"
+  value = random_password.db_password.result
   tags = {
-    Name = "TodoAppEc2Stack/DbSecret"
+    Project     = "TodoApp"
+    Environment = "production"
+    ManagedBy   = "Terraform"
+    Name        = "TodoAppEc2Stack/DbPassword"
   }
-}
-
-resource "aws_secretsmanager_secret_version" "db_credentials" {
-  secret_id = aws_secretsmanager_secret.db_credentials.id
-  secret_string = jsonencode({
-    username = "todo_user"
-    password = random_password.db_password.result
-    engine   = "postgres"
-    host     = "localhost"
-    port     = 5432
-    dbname   = "todo_app_aws_ec2_db"
-  })
 }
 
 # SSM Parameters for application configuration

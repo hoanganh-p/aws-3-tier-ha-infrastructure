@@ -1,7 +1,7 @@
 variable "instance_type" {
-  description = "EC2 instance type"
+  description = "EC2 instance type (t4g.micro = Graviton2 ARM, ~20% cheaper)"
   type        = string
-  default     = "t3.micro"
+  default     = "t4g.micro"
 }
 
 variable "key_pair_name" {
@@ -32,4 +32,22 @@ variable "ecr_repository_id" {
   description = "ECR Public registry ID"
   type        = string
   default     = "j1e7s5i4"
+}
+
+variable "nat_gateways" {
+  description = "Number of NAT Gateways (0 = no NAT, saves $32/mo)"
+  type        = number
+  default     = 0
+}
+
+variable "volume_size" {
+  description = "EBS root volume size in GB"
+  type        = number
+  default     = 10
+}
+
+variable "metrics_interval" {
+  description = "CloudWatch metrics collection interval in seconds (300 = 5 min, saves cost)"
+  type        = number
+  default     = 300
 }

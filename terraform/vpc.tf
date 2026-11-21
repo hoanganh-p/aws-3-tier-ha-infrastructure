@@ -72,8 +72,9 @@ resource "aws_subnet" "private_2" {
   }
 }
 
-# NAT Gateway (in public subnet 1)
+# NAT Gateway (conditional - only if nat_gateways > 0)
 resource "aws_eip" "nat" {
+  count = var.nat_gateways > 0 ? 1 : 0
   domain = "vpc"
   tags = {
     Name = "TodoAppEc2Stack/Vpc/publicSubnet1"
@@ -81,7 +82,8 @@ resource "aws_eip" "nat" {
 }
 
 resource "aws_nat_gateway" "main" {
-  allocation_id = aws_eip.nat.id
+  count = var.nat_gateways > 0 ? 1 : 0
+  allocation_id = aws_eip.nat[0].id
   subnet_id     = aws_subnet.public_1.id
 
   tags = {
@@ -116,8 +118,9 @@ resource "aws_route_table_association" "public_2" {
   route_table_id = aws_route_table.public.id
 }
 
-# Private Route Table (via NAT)
+# Private Route Table (via NAT if enabled)
 resource "aws_route_table" "private" {
+  count = var.nat_gateways > 0 ? 1 : 0
   vpc_id = aws_vpc.main.id
 
   tags = {
@@ -126,18 +129,21 @@ resource "aws_route_table" "private" {
 }
 
 resource "aws_route" "private_nat" {
-  route_table_id         = aws_route_table.private.id
+  count = var.nat_gateways > 0 ? 1 : 0
+  route_table_id         = aws_route_table.private[0].id
   destination_cidr_block = "0.0.0.0/0"
-  nat_gateway_id         = aws_nat_gateway.main.id
+  nat_gateway_id         = aws_nat_gateway.main[0].id
 }
 
 resource "aws_route_table_association" "private_1" {
+  count = var.nat_gateways > 0 ? 1 : 0
   subnet_id      = aws_subnet.private_1.id
-  route_table_id = aws_route_table.private.id
+  route_table_id = aws_route_table.private[0].id
 }
 
 resource "aws_route_table_association" "private_2" {
+  count = var.nat_gateways > 0 ? 1 : 0
   subnet_id      = aws_subnet.private_2.id
-  route_table_id = aws_route_table.private.id
+  route_table_id = aws_route_table.private[0].id
 }
 

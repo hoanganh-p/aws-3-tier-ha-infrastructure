@@ -14,15 +14,15 @@ The project aims to demonstrate practical experience in developing, deploying, a
 | Backend | Golang 1.24 |
 | Database | PostgreSQL 15 |
 | Cloud Platform | AWS |
-| Compute | Amazon EC2 (t3.micro) |
-| Operating System | Amazon Linux 2023 |
+| Compute | Amazon EC2 (t4g.micro - Graviton2 ARM) |
+| Operating System | Amazon Linux 2023 (ARM64) |
 | Containerization | Docker |
 | Container Orchestration | Docker Compose v2 |
 | Web Server | Nginx (reverse proxy + static files) |
 | IaC | Terraform |
 | CI/CD | GitHub Actions (OIDC) |
 | Monitoring | Amazon CloudWatch Agent |
-| Secrets | AWS Secrets Manager |
+| Secrets | AWS SSM Parameter Store (SecureString) |
 | Config | AWS SSM Parameter Store |
 
 ## Project Structure
@@ -44,10 +44,10 @@ todo-app-aws-ec2/
 ├── terraform/               # Terraform IaC
 │   ├── versions.tf          # Provider & backend config
 │   ├── variables.tf         # Input variables
-│   ├── vpc.tf              # VPC, subnets, NAT Gateway
+│   ├── vpc.tf              # VPC, subnets, conditional NAT Gateway
 │   ├── security.tf         # Security groups
 │   ├── iam.tf              # IAM roles & policies
-│   ├── secrets.tf          # Secrets Manager & SSM
+│   ├── secrets.tf          # SSM Parameters (SecureString + String)
 │   ├── ec2.tf              # EC2 instance & EIP
 │   ├── cloudwatch.tf       # CloudWatch logs & dashboard
 │   ├── outputs.tf          # Output values
@@ -115,7 +115,7 @@ Create IAM role `GitHubActionsDeployRole` with trust policy:
 }
 ```
 
-Attach the policy from `trust-policy.json` (or create inline policy with required permissions for EC2, VPC, IAM, Secrets Manager, SSM, CloudWatch, ECR Public).
+Attach the policy from `trust-policy.json` (or create inline policy with required permissions for EC2, VPC, IAM, SSM, CloudWatch, ECR Public).
 
 ### 2. Create ECR Public Repositories
 
@@ -149,17 +149,32 @@ frontend:
 Push to `main` branch or manually trigger the **CD - Deploy to AWS** workflow.
 
 The workflow will:
-1. Run Terraform init/plan/apply to create infrastructure
+1. Run Terraform init/plan/apply to create infrastructure (low-cost config by default)
 2. Build and push Docker images to ECR Public (via CI workflow)
 3. SSH to EC2 instance and deploy containers via docker-compose
 
 ### 6. Manual Terraform Deploy (alternative)
 
+**Low-cost deployment (default, ~$7.30/mo):**
 ```bash
 cd terraform
 terraform init
-terraform plan -var="key_pair_name=your-key-pair" -var="ecr_repository_id=your-registry-id"
-terraform apply -var="key_pair_name=your-key-pair" -var="ecr_repository_id=your-registry-id"
+terraform apply \
+  -var="key_pair_name=your-key-pair" \
+  -var="ecr_repository_id=your-registry-id"
+```
+
+**Production deployment (with NAT Gateway, ~$43/mo):**
+```bash
+cd terraform
+terraform init
+terraform apply \
+  -var="key_pair_name=your-key-pair" \
+  -var="ecr_repository_id=your-registry-id" \
+  -var="nat_gateways=1" \
+  -var="instance_type=t3.micro" \
+  -var="volume_size=20" \
+  -var="metrics_interval=60"
 ```
 
 ## Configuration
@@ -178,12 +193,15 @@ REACT_APP_API_URL=http://localhost:8080
 
 | Variable | Description | Default | Required |
 |---|---|---|---|
-| `instance_type` | EC2 instance type | `t3.micro` | No |
+| `instance_type` | EC2 instance type (t4g.micro = Graviton2 ARM, ~20% cheaper) | `t4g.micro` | No |
 | `key_pair_name` | SSH key pair name | - | **Yes** |
 | `ssh_cidr` | Allowed SSH CIDR | `0.0.0.0/0` | No |
 | `domain_name` | Custom domain | `""` | No |
 | `certificate_arn` | ACM cert for HTTPS | `""` | No |
 | `ecr_repository_id` | ECR Public registry ID | - | **Yes** |
+| `nat_gateways` | Number of NAT Gateways (0 = no NAT, saves $32/mo) | `0` | No |
+| `volume_size` | EBS root volume size in GB | `10` | No |
+| `metrics_interval` | CloudWatch metrics interval in seconds (300 = 5 min) | `300` | No |
 
 Set via CLI: `terraform apply -var="key_pair_name=my-key" -var="ecr_repository_id=abc123"`
 
@@ -195,11 +213,11 @@ Or via GitHub Variables (see step 3 above).
 - Lint & type-check Terraform code
 - Run Go tests & build binary
 - Build React production bundle
-- Build & push Docker images to ECR Public
+- Build & push Docker images to ECR Public (multi-arch: amd64 + arm64)
 
 ### CD (`.github/workflows/cd.yml`)
 - Configure AWS credentials via OIDC
-- Terraform init/plan/apply
+- Terraform init/plan/apply with low-cost defaults
 - SSH to EC2 and deploy application via docker-compose
 - Health check endpoints
 
@@ -210,7 +228,7 @@ Or via GitHub Variables (see step 3 above).
 ## Monitoring
 
 CloudWatch Agent collects:
-- **Metrics**: CPU, memory, disk, network, swap (60s interval)
+- **Metrics**: CPU, memory, disk, network, swap (300s / 5-min interval by default)
 - **Logs**: Docker container logs, application logs, user-data script logs
 
 View in CloudWatch Console:
@@ -220,29 +238,49 @@ View in CloudWatch Console:
 
 ## Security
 
-- DB password auto-generated in Secrets Manager (32 chars)
+- DB password auto-generated in SSM Parameter Store (SecureString, 32 chars)
 - EBS volume encrypted (GP3)
 - Security group: SSH restricted (configurable), HTTP/HTTPS open
-- IAM role: least privilege (SSM, CloudWatch, SecretsManager read, SSM Parameter read)
+- IAM role: least privilege (SSM, CloudWatch, SSM Parameter read)
 - GitHub Actions: OIDC federation (no static keys)
 - CloudWatch logs encrypted
 - Terraform state stored in S3 with DynamoDB locking (encrypted)
 
-## Cost Estimation (us-east-1, monthly)
+## Cost Estimation (us-east-1, monthly, no Free Tier)
+
+### Low-Cost Config (default, `nat_gateways=0`)
 
 | Resource | Cost |
 |---|---|
-| EC2 t3.micro (730 hrs) | ~$7.50 (Free Tier eligible) |
+| EC2 t4g.micro (730 hrs) | ~$6.00 |
+| EBS 10GB GP3 | ~$0.80 |
+| NAT Gateway | **$0.00** (disabled) |
+| Elastic IP (attached) | Free |
+| CloudWatch Logs/Metrics (5-min) | ~$0.50 |
+| SSM Parameter Store (Standard) | **Free** |
+| S3 State Bucket | ~$0.01 |
+| DynamoDB Lock Table | ~$0.25 |
+| **Total** | **~$7.60/month** |
+
+### Production Config (`nat_gateways=1`, `t3.micro`, 20GB, 60s metrics)
+
+| Resource | Cost |
+|---|---|
+| EC2 t3.micro (730 hrs) | ~$7.50 |
 | EBS 20GB GP3 | ~$1.60 |
 | NAT Gateway (1 AZ) | ~$32.00 |
 | Elastic IP (attached) | Free |
-| CloudWatch Logs/Metrics | ~$1-5 |
+| CloudWatch Logs/Metrics (1-min) | ~$1-5 |
+| SSM Parameter Store | Free |
 | S3 State Bucket | ~$0.01 |
 | DynamoDB Lock Table | ~$0.25 |
-| **Total (w/ NAT)** | **~$42/month** |
-| **Total (no NAT, dev)** | **~$10/month** |
+| **Total** | **~$43-47/month** |
 
-*Remove NAT Gateway for dev: set `nat_gateways = 0` in vpc.tf*
+---
+
+**To switch between configs**, override variables during deploy:
+- Low-cost (default): `terraform apply` (uses defaults)
+- Production: `terraform apply -var="nat_gateways=1" -var="instance_type=t3.micro" -var="volume_size=20" -var="metrics_interval=60"`
 
 ## Useful Commands
 
@@ -271,7 +309,7 @@ terraform output
 # AWS CLI
 aws ec2 describe-instances --filters "Name=tag:Name,Values=TodoApp*"
 aws logs tail /aws/ec2/todo-app/docker --follow
-aws secretsmanager get-secret-value --secret-id <arn>
+aws ssm get-parameter --name /todo-app/db/password --with-decryption
 aws ssm get-parameter --name /todo-app/db/name
 ```
 
@@ -286,7 +324,8 @@ aws ssm get-parameter --name /todo-app/db/name
 | Health check fails | `docker compose logs` on instance; check ports 80/8080 |
 | GitHub Actions OIDC fails | Verify role trust policy uses `job_workflow_ref` with correct repo/path |
 | ECR push 403 | Verify `ecr-public:*` permissions and registry ID |
-| DB_PASSWORD empty | Check Secrets Manager secret name matches filter; check IAM permissions |
+| DB_PASSWORD empty | Check SSM parameter `/todo-app/db/password` exists; check IAM permissions for `ssm:GetParameter` |
+| ARM64 compatibility | Ensure Docker images built for `linux/arm64` (CI builds multi-arch) |
 
 ## License
 

@@ -51,11 +51,24 @@ jobs:
 
       - name: Terraform Plan
         working-directory: ./terraform
-        run: terraform plan -var="key_pair_name=${{ vars.KEY_PAIR_NAME }}"
+        run: |
+          terraform plan \
+            -var="key_pair_name=${{ vars.KEY_PAIR_NAME }}" \
+            -var="ecr_repository_id=${{ vars.ECR_REPOSITORY }}" \
+            -var="nat_gateways=0" \
+            -var="volume_size=10" \
+            -var="metrics_interval=300"
 
       - name: Terraform Apply
         working-directory: ./terraform
-        run: terraform apply -var="key_pair_name=${{ vars.KEY_PAIR_NAME }}" -auto-approve
+        run: |
+          terraform apply \
+            -var="key_pair_name=${{ vars.KEY_PAIR_NAME }}" \
+            -var="ecr_repository_id=${{ vars.ECR_REPOSITORY }}" \
+            -var="nat_gateways=0" \
+            -var="volume_size=10" \
+            -var="metrics_interval=300" \
+            -auto-approve
 
   deploy-application:
     name: Deploy Application to EC2
@@ -87,14 +100,14 @@ jobs:
           echo "instance_id=$INSTANCE_ID" >> $GITHUB_OUTPUT
           echo "public_ip=$PUBLIC_IP" >> $GITHUB_OUTPUT
 
-      - name: Get Database Password from Secrets Manager
+      - name: Get Database Password from SSM Parameter Store
         id: get-secret
         run: |
-          SECRET_ARN=$(aws secretsmanager list-secrets \
-            --filters Key=name,Values=DbSecret \
-            --query "SecretList[0].ARN" --output text)
-          DB_PASSWORD=$(aws secretsmanager get-secret-value \
-            --secret-id $SECRET_ARN --query SecretString --output text | jq -r .password)
+          DB_PASSWORD=$(aws ssm get-parameter \
+            --name "/todo-app/db/password" \
+            --with-decryption \
+            --region ${{ env.AWS_REGION }} \
+            --query "Parameter.Value" --output text)
           echo "db_password=$DB_PASSWORD" >> $GITHUB_OUTPUT
 
       - name: Deploy via SSH
