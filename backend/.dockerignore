@@ -1,4 +1,7 @@
-tmp
-bin
-node_modules
 .git
+.env
+.env.*
+!.env.example
+tmp
+Dockerfile*
+.dockerignore

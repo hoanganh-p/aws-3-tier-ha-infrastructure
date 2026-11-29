@@ -1,76 +1,19 @@
+# Production override - ECR images, restart policies, secrets
 services:
   db:
-    image: postgres:15-alpine
     container_name: todo-app-aws-ec2-db
     restart: unless-stopped
-
     environment:
       POSTGRES_USER: ${DB_USER:?DB_USER is required}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
       POSTGRES_DB: ${DB_NAME:?DB_NAME is required}
 
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-
-    networks:
-      - backend_network
-
   backend:
     image: public.ecr.aws/${ECR_REPOSITORY:-hoanganh-p}/todo-app-backend:latest
-
     container_name: todo-app-aws-ec2-backend
     restart: unless-stopped
 
-    environment:
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_USER: ${DB_USER}
-      DB_PASSWORD: ${DB_PASSWORD}
-      DB_NAME: ${DB_NAME}
-      PORT: 8080
-      GIN_MODE: release
-
-    expose:
-      - "8080"
-
-    depends_on:
-      db:
-        condition: service_healthy
-
-    networks:
-      - frontend_network
-      - backend_network
-
   frontend:
     image: public.ecr.aws/${ECR_REPOSITORY:-hoanganh-p}/todo-app-frontend:latest
-
     container_name: todo-app-aws-ec2-frontend
     restart: unless-stopped
-
-    ports:
-      - "80:80"
-
-    depends_on:
-      - backend
-
-    networks:
-      - frontend_network
-
-volumes:
-  postgres_data:
-
-networks:
-  frontend_network:
-    driver: bridge
-
-  backend_network:
-    driver: bridge

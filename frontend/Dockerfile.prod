@@ -1,5 +1,5 @@
 # Stage 1: Build React application
-FROM node:20-alpine AS builder
+FROM node:20.18-alpine AS builder
 
 WORKDIR /app
 
@@ -16,7 +16,7 @@ RUN npm run build
 
 
 # Stage 2: Serve static files using Nginx
-FROM nginx:1.28-alpine
+FROM nginx:1.27-alpine
 
 COPY --from=builder /app/build /usr/share/nginx/html
 

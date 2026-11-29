@@ -37,8 +37,8 @@ jobs:
         working-directory: ./infrastructure
         run: npx cdk synth
 
-  build-backend:
-    name: Build Backend
+  test-backend:
+    name: Test Backend
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -58,17 +58,6 @@ jobs:
       - name: Run tests
         working-directory: ./backend
         run: go test -v ./...
-
-      - name: Build binary
-        working-directory: ./backend
-        run: CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o server .
-
-      - name: Upload backend artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: backend-binary
-          path: backend/server
-          retention-days: 1
 
   build-frontend:
     name: Build Frontend
@@ -103,7 +92,7 @@ jobs:
 
   docker-build:
     name: Build Docker Images
-    needs: [build-backend, build-frontend]
+    needs: [test-backend, build-frontend]
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -117,12 +106,6 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::262232992721:role/GitHubActionsDeployRole
           aws-region: us-east-1
-
-      - name: Download backend artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: backend-binary
-          path: backend/
 
       - name: Download frontend artifact
         uses: actions/download-artifact@v4
@@ -145,6 +128,7 @@ jobs:
           context: ./backend
           file: ./backend/Dockerfile.prod
           push: true
+          platforms: linux/amd64,linux/arm64
           tags: |
             public.ecr.aws/${{ vars.ECR_REPOSITORY }}/todo-app-backend:${{ github.sha }}
             public.ecr.aws/${{ vars.ECR_REPOSITORY }}/todo-app-backend:latest
@@ -157,6 +141,7 @@ jobs:
           context: ./frontend
           file: ./frontend/Dockerfile.prod
           push: true
+          platforms: linux/amd64,linux/arm64
           tags: |
             public.ecr.aws/${{ vars.ECR_REPOSITORY }}/todo-app-frontend:${{ github.sha }}
             public.ecr.aws/${{ vars.ECR_REPOSITORY }}/todo-app-frontend:latest
