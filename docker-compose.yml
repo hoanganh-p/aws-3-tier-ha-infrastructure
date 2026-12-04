@@ -1,27 +1,12 @@
 # Base configuration - shared between dev and prod
+# Frontend is now hosted on S3 + CloudFront (production only)
+# Database is now on RDS (production) - for local dev, use docker-compose.dev.yml
 services:
-  db:
-    image: postgres:15-alpine
-    environment:
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
-      POSTGRES_DB: ${DB_NAME}
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-    networks:
-      - backend_network
-
   backend:
     # Image defined in override files
     environment:
-      DB_HOST: db
-      DB_PORT: 5432
+      DB_HOST: ${DB_HOST}
+      DB_PORT: ${DB_PORT:-5432}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       DB_NAME: ${DB_NAME}
@@ -35,34 +20,9 @@ services:
       timeout: 5s
       retries: 3
       start_period: 10s
-    depends_on:
-      db:
-        condition: service_healthy
     networks:
-      - frontend_network
       - backend_network
 
-  frontend:
-    # Image defined in override files
-    ports:
-      - "80:80"
-    healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://localhost/ || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 3
-      start_period: 5s
-    depends_on:
-      backend:
-        condition: service_healthy
-    networks:
-      - frontend_network
-
-volumes:
-  postgres_data:
-
 networks:
-  frontend_network:
-    driver: bridge
   backend_network:
     driver: bridge

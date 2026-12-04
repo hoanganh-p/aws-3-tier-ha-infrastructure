@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.5.0"
+  required_version = ">= 1.9.0"
 
   required_providers {
     aws = {
@@ -8,27 +8,20 @@ terraform {
     }
     random = {
       source  = "hashicorp/random"
-      version = "~> 3.6"
+      version = "~> 3.0"
+    }
+    template = {
+      source  = "hashicorp/template"
+      version = "~> 2.0"
     }
   }
 
-  backend "s3" {
-    bucket         = "todo-app-terraform-state-262232992721"
-    key            = "prod/terraform.tfstate"
-    region         = "us-east-1"
-    dynamodb_table = "terraform-locks"
-    encrypt        = true
-  }
-}
-
-provider "aws" {
-  region = "us-east-1"
-
-  default_tags {
-    tags = {
-      Project     = "TodoApp"
-      Environment = "production"
-      ManagedBy   = "Terraform"
-    }
-  }
+  # Backend configured in GitHub Actions; use local for validation
+  # backend "s3" {
+  #   bucket         = "todo-app-terraform-state-262232992721"
+  #   key            = "todo-app-ec2/terraform.tfstate"
+  #   region         = "us-east-1"
+  #   dynamodb_table = "terraform-locks"
+  #   encrypt        = true
+  # }
 }

@@ -15,7 +15,7 @@ on:
         type: choice
         options:
           - production
-          - staging
+          - development
 
 permissions:
   id-token: write
@@ -30,6 +30,12 @@ jobs:
     name: Deploy Infrastructure (Terraform)
     if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
+    outputs:
+      cloudfront_url: ${{ steps.get-outputs.outputs.cloudfront_url }}
+      cloudfront_domain: ${{ steps.get-outputs.outputs.cloudfront_domain }}
+      alb_dns_name: ${{ steps.get-outputs.outputs.alb_dns_name }}
+      asg_name: ${{ steps.get-outputs.outputs.asg_name }}
+      rds_endpoint: ${{ steps.get-outputs.outputs.rds_endpoint }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -53,25 +59,31 @@ jobs:
         working-directory: ./terraform
         run: |
           terraform plan \
+            -var-file=environments/${{ github.event.inputs.environment || 'production' }}.tfvars \
             -var="key_pair_name=${{ vars.KEY_PAIR_NAME }}" \
-            -var="ecr_repository_id=${{ vars.ECR_REPOSITORY }}" \
-            -var="nat_gateways=0" \
-            -var="volume_size=10" \
-            -var="metrics_interval=300"
+            -var="ecr_repository_id=${{ vars.ECR_REPOSITORY }}"
 
       - name: Terraform Apply
         working-directory: ./terraform
         run: |
           terraform apply \
+            -var-file=environments/${{ github.event.inputs.environment || 'production' }}.tfvars \
             -var="key_pair_name=${{ vars.KEY_PAIR_NAME }}" \
             -var="ecr_repository_id=${{ vars.ECR_REPOSITORY }}" \
-            -var="nat_gateways=0" \
-            -var="volume_size=10" \
-            -var="metrics_interval=300" \
             -auto-approve
 
+      - name: Get Terraform Outputs
+        id: get-outputs
+        working-directory: ./terraform
+        run: |
+          echo "cloudfront_url=$(terraform output -raw cloudfront_distribution_url)" >> $GITHUB_OUTPUT
+          echo "cloudfront_domain=$(terraform output -raw cloudfront_distribution_domain)" >> $GITHUB_OUTPUT
+          echo "alb_dns_name=$(terraform output -raw alb_dns_name)" >> $GITHUB_OUTPUT
+          echo "asg_name=$(terraform output -raw asg_name)" >> $GITHUB_OUTPUT
+          echo "rds_endpoint=$(terraform output -raw rds_endpoint)" >> $GITHUB_OUTPUT
+
   deploy-application:
-    name: Deploy Application to EC2
+    name: Deploy Application to ASG (Backend)
     needs: deploy-infrastructure
     if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
@@ -88,17 +100,14 @@ jobs:
           role-to-assume: arn:aws:iam::262232992721:role/GitHubActionsDeployRole
           aws-region: ${{ env.AWS_REGION }}
 
-      - name: Get EC2 Instance Public IP
-        id: get-ip
+      - name: Get ASG Instances
+        id: get-asg-instances
         run: |
-          INSTANCE_ID=$(aws ec2 describe-instances \
-            --filters "Name=tag:Name,Values=TodoApp*" "Name=instance-state-name,Values=running" \
-            --query "Reservations[0].Instances[0].InstanceId" --output text)
-          PUBLIC_IP=$(aws ec2 describe-instances \
-            --instance-ids $INSTANCE_ID \
-            --query "Reservations[0].Instances[0].PublicIpAddress" --output text)
-          echo "instance_id=$INSTANCE_ID" >> $GITHUB_OUTPUT
-          echo "public_ip=$PUBLIC_IP" >> $GITHUB_OUTPUT
+          INSTANCE_IDS=$(aws autoscaling describe-auto-scaling-groups \
+            --auto-scaling-group-names ${{ needs.deploy-infrastructure.outputs.asg_name }} \
+            --query "AutoScalingGroups[0].Instances[?LifecycleState=='InService'].InstanceId" \
+            --output text)
+          echo "instance_ids=$INSTANCE_IDS" >> $GITHUB_OUTPUT
 
       - name: Get Database Password from SSM Parameter Store
         id: get-secret
@@ -110,47 +119,54 @@ jobs:
             --query "Parameter.Value" --output text)
           echo "db_password=$DB_PASSWORD" >> $GITHUB_OUTPUT
 
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1
-        with:
-          host: ${{ steps.get-ip.outputs.public_ip }}
-          username: ec2-user
-          key: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
-          envs: ECR_REPOSITORY
-          script: |
-            # Fix ownership of app directory
-            sudo chown -R ec2-user:ec2-user /opt/todo-app
+      - name: Get RDS Endpoint from Terraform Output
+        id: get-rds
+        run: |
+          echo "rds_endpoint=${{ needs.deploy-infrastructure.outputs.rds_endpoint }}" >> $GITHUB_OUTPUT
 
-            cd /opt/todo-app
-            # Clone repo on first deploy
-            if [ ! -d .git ]; then
-              git clone https://github.com/hoanganh-p/todo-app-aws-ec2.git .
-            else
-              git pull origin main
-            fi
+      - name: Deploy via SSM (to all ASG instances)
+        run: |
+          INSTANCE_IDS=(${{ steps.get-asg-instances.outputs.instance_ids }})
 
-            # Write password to file using printf (handles special chars)
-            printf '%s\n' "${{ steps.get-secret.outputs.db_password }}" > /tmp/db_password.txt
-            export DB_USER=todo_user
-            export DB_NAME=todo_app_aws_ec2_db
-            export DB_PASSWORD=$(cat /tmp/db_password.txt)
-            export REACT_APP_API_URL=/api
-            export ECR_REPOSITORY=${{ vars.ECR_REPOSITORY }}
+          for INSTANCE_ID in "${INSTANCE_IDS[@]}"; do
+            echo "Deploying to instance: $INSTANCE_ID"
 
-            docker compose -f docker-compose.prod.yml pull
-            docker compose -f docker-compose.prod.yml up -d --remove-orphans
+            aws ssm send-command \
+              --instance-ids "$INSTANCE_ID" \
+              --document-name "AWS-RunShellScript" \
+              --parameters 'commands=[
+                "cd /opt/todo-app",
+                "sudo chown -R ec2-user:ec2-user /opt/todo-app",
+                "if [ ! -d .git ]; then git clone https://github.com/hoanganh-p/todo-app-aws-ec2.git .; else git pull origin main; fi",
+                "printf \"%s\n\" \"'"${{ steps.get-secret.outputs.db_password }}"'\" > /tmp/db_password.txt",
+                "printf \"%s\n\" \"'"${{ steps.get-rds.outputs.rds_endpoint }}"'\" > /tmp/db_host.txt",
+                "export DB_USER=todo_user",
+                "export DB_NAME=todo_app_aws_ec2_db",
+                "export DB_PASSWORD=$(cat /tmp/db_password.txt)",
+                "export DB_HOST=$(cat /tmp/db_host.txt)",
+                "export DB_PORT=5432",
+                "export ECR_REPOSITORY='"${{ vars.ECR_REPOSITORY }}"'",
+                "docker compose -f docker-compose.prod.yml pull",
+                "docker compose -f docker-compose.prod.yml up -d --remove-orphans",
+                "sleep 15",
+                "docker compose -f docker-compose.prod.yml ps",
+                "curl -f http://localhost:8080/health || exit 1",
+                "curl -f http://localhost:8080/api/tasks || exit 1"
+              ]' \
+              --region ${{ env.AWS_REGION }}
+          done
 
-            # Wait for health checks
-            sleep 10
-            docker compose -f docker-compose.prod.yml ps
-
-            # Health check
-            curl -f http://localhost/ || exit 1
-            curl -f http://localhost/api/tasks || exit 1
+          # Wait for all commands to complete
+          sleep 30
 
       - name: Post-deployment verification
         run: |
           sleep 5
-          curl -f http://${{ steps.get-ip.outputs.public_ip }}/ || exit 1
-          curl -f http://${{ steps.get-ip.outputs.public_ip }}/api/tasks || exit 1
+          # Backend health check via ALB DNS
+          curl -f http://${{ needs.deploy-infrastructure.outputs.alb_dns_name }}/health || exit 1
+          curl -f http://${{ needs.deploy-infrastructure.outputs.alb_dns_name }}/api/tasks || exit 1
+          # Frontend health check via CloudFront
+          curl -f ${{ needs.deploy-infrastructure.outputs.cloudfront_url }}/ || exit 1
           echo "Deployment successful!"
+          echo "Frontend: ${{ needs.deploy-infrastructure.outputs.cloudfront_url }}"
+          echo "Backend API: http://${{ needs.deploy-infrastructure.outputs.alb_dns_name }}"

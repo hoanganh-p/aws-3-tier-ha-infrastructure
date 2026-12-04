@@ -3,6 +3,14 @@ name: Destroy Infrastructure
 on:
   workflow_dispatch:
     inputs:
+      environment:
+        description: 'Environment to destroy'
+        required: true
+        default: 'production'
+        type: choice
+        options:
+          - production
+          - development
       confirm:
         description: 'Type "DESTROY" to confirm'
         required: true
@@ -14,7 +22,8 @@ permissions:
 
 env:
   AWS_REGION: us-east-1
-  TF_VERSION: '1.9.5'
+  TF_VERSION: '1.9'
+  TF_PLUGIN_CACHE_DIR: ~/.terraform.d/plugin-cache
 
 jobs:
   destroy:
@@ -35,18 +44,32 @@ jobs:
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: true
+
+      - name: Cache Terraform providers
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.terraform.d/plugin-cache
+            .terraform/providers
+          key: terraform-${{ runner.os }}-${{ hashFiles('terraform/.terraform.lock.hcl') }}
+          restore-keys: |
+            terraform-${{ runner.os }}-
 
       - name: Terraform Init
         working-directory: ./terraform
-        run: terraform init
+        run: terraform init -upgrade
+
+      - name: Terraform Plan (Destroy)
+        working-directory: ./terraform
+        run: |
+          terraform plan -destroy \
+            -var-file=environments/${{ github.event.inputs.environment }}.tfvars \
+            -var="key_pair_name=${{ vars.KEY_PAIR_NAME }}" \
+            -var="ecr_repository_id=${{ vars.ECR_REPOSITORY }}" \
+            -out=tfplan.destroy
 
       - name: Terraform Destroy
         working-directory: ./terraform
         run: |
-          terraform destroy \
-            -var="key_pair_name=${{ vars.KEY_PAIR_NAME }}" \
-            -var="ecr_repository_id=${{ vars.ECR_REPOSITORY }}" \
-            -var="nat_gateways=0" \
-            -var="volume_size=10" \
-            -var="metrics_interval=300" \
-            -auto-approve
+          terraform apply -auto-approve tfplan.destroy

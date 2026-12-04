@@ -1,19 +1,14 @@
 # Production override - ECR images, restart policies, secrets
+# Frontend is hosted on S3 + CloudFront (not on EC2)
+# Database is on RDS - fetch endpoint from SSM Parameter Store
 services:
-  db:
-    container_name: todo-app-aws-ec2-db
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: ${DB_USER:?DB_USER is required}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
-      POSTGRES_DB: ${DB_NAME:?DB_NAME is required}
-
   backend:
     image: public.ecr.aws/${ECR_REPOSITORY:-hoanganh-p}/todo-app-backend:latest
     container_name: todo-app-aws-ec2-backend
     restart: unless-stopped
-
-  frontend:
-    image: public.ecr.aws/${ECR_REPOSITORY:-hoanganh-p}/todo-app-frontend:latest
-    container_name: todo-app-aws-ec2-frontend
-    restart: unless-stopped
+    environment:
+      DB_HOST: ${DB_HOST:?DB_HOST is required}
+      DB_PORT: ${DB_PORT:-5432}
+      DB_USER: ${DB_USER:?DB_USER is required}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      DB_NAME: ${DB_NAME:?DB_NAME is required}

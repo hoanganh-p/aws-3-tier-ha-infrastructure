@@ -8,34 +8,62 @@ on:
 
 env:
   AWS_REGION: us-east-1
-  CDK_VERSION: '2.1148.1'
 
 jobs:
-  lint-and-test:
-    name: Lint & Test
+  validate-terraform:
+    name: Validate Terraform
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      TF_PLUGIN_CACHE_DIR: ~/.terraform.d/plugin-cache
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
         with:
-          node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: infrastructure/package-lock.json
+          terraform_version: '1.9'
+          terraform_wrapper: true
 
-      - name: Install CDK dependencies
-        working-directory: ./infrastructure
-        run: npm install --prefer-offline --no-audit
+      - name: Cache Terraform providers
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.terraform.d/plugin-cache
+            .terraform/providers
+          key: terraform-${{ runner.os }}-${{ hashFiles('terraform/.terraform.lock.hcl') }}
+          restore-keys: |
+            terraform-${{ runner.os }}-
 
-      - name: Run TypeScript build
-        working-directory: ./infrastructure
-        run: npm run build
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::262232992721:role/GitHubActionsDeployRole
+          aws-region: us-east-1
 
-      - name: Run CDK synth (dry-run)
-        working-directory: ./infrastructure
-        run: npx cdk synth
+      - name: Initialize Terraform
+        working-directory: ./terraform
+        run: terraform init -upgrade
+
+      - name: Check formatting
+        working-directory: ./terraform
+        run: terraform fmt -check -recursive -diff
+
+      - name: Validate configuration
+        working-directory: ./terraform
+        run: terraform validate
+
+      - name: Run terraform plan
+        working-directory: ./terraform
+        run: |
+          terraform plan -detailed-exitcode \
+            -var-file=environments/prod.tfvars \
+            -var="key_pair_name=todo-app-key" \
+            -var="ecr_repository_id=j1e7s5i4" \
+            -var="aws_region=us-east-1"
 
   test-backend:
     name: Test Backend
@@ -47,7 +75,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.24'
+          go-version: '1.23'
           cache: true
           cache-dependency-path: backend/go.sum
 
@@ -59,9 +87,22 @@ jobs:
         working-directory: ./backend
         run: go test -v ./...
 
+      - name: Build Go binary
+        working-directory: ./backend
+        run: go build -v ./...
+
+      - name: Lint Go code
+        working-directory: ./backend
+        run: |
+          go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
+          golangci-lint run ./...
+
   build-frontend:
     name: Build Frontend
     runs-on: ubuntu-latest
+    outputs:
+      frontend-bucket: ${{ steps.get-outputs.outputs.frontend_bucket }}
+      cloudfront-distribution-id: ${{ steps.get-outputs.outputs.cloudfront_distribution_id }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -83,6 +124,10 @@ jobs:
         env:
           REACT_APP_API_URL: /api
 
+      - name: Lint frontend
+        working-directory: ./frontend
+        run: npm run lint --if-present
+
       - name: Upload frontend artifact
         uses: actions/upload-artifact@v4
         with:
@@ -90,9 +135,69 @@ jobs:
           path: frontend/build
           retention-days: 1
 
+      - name: Get Terraform Outputs (for S3/CloudFront deploy)
+        id: get-outputs
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        working-directory: ./terraform
+        run: |
+          echo "frontend_bucket=$(terraform output -raw frontend_bucket_name)" >> $GITHUB_OUTPUT
+          echo "cloudfront_distribution_id=$(terraform output -raw cloudfront_distribution_id)" >> $GITHUB_OUTPUT
+
+  deploy-frontend-s3:
+    name: Deploy Frontend to S3 + Invalidate CloudFront
+    needs: [build-frontend, validate-terraform]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::262232992721:role/GitHubActionsDeployRole
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Download frontend artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend/build/
+
+      - name: Sync to S3
+        run: |
+          aws s3 sync frontend/build/ s3://${{ needs.build-frontend.outputs.frontend-bucket }}/ \
+            --delete \
+            --cache-control "public, max-age=31536000, immutable" \
+            --exclude "index.html" \
+            --exclude "*.json" \
+            --exclude "*.txt" \
+            --exclude "*.xml"
+
+      - name: Upload index.html with no-cache
+        run: |
+          aws s3 cp frontend/build/index.html s3://${{ needs.build-frontend.outputs.frontend-bucket }}/index.html \
+            --cache-control "public, max-age=0, must-revalidate" \
+            --content-type "text/html; charset=utf-8"
+
+      - name: Upload manifest and other no-cache files
+        run: |
+          aws s3 cp frontend/build/manifest.json s3://${{ needs.build-frontend.outputs.frontend-bucket }}/manifest.json --cache-control "public, max-age=0, must-revalidate" --content-type "application/json" 2>/dev/null || true
+          aws s3 cp frontend/build/robots.txt s3://${{ needs.build-frontend.outputs.frontend-bucket }}/robots.txt --cache-control "public, max-age=0, must-revalidate" --content-type "text/plain" 2>/dev/null || true
+
+      - name: Invalidate CloudFront Cache
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id ${{ needs.build-frontend.outputs.cloudfront-distribution-id }} \
+            --paths "/*"
+
   docker-build:
-    name: Build Docker Images
-    needs: [test-backend, build-frontend]
+    name: Build Docker Images (Backend Only)
+    needs: [test-backend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -106,12 +211,6 @@ jobs:
         with:
           role-to-assume: arn:aws:iam::262232992721:role/GitHubActionsDeployRole
           aws-region: us-east-1
-
-      - name: Download frontend artifact
-        uses: actions/download-artifact@v4
-        with:
-          name: frontend-build
-          path: frontend/build/
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -128,24 +227,9 @@ jobs:
           context: ./backend
           file: ./backend/Dockerfile.prod
           push: true
-          platforms: linux/amd64,linux/arm64
+          platforms: linux/arm64
           tags: |
             public.ecr.aws/${{ vars.ECR_REPOSITORY }}/todo-app-backend:${{ github.sha }}
             public.ecr.aws/${{ vars.ECR_REPOSITORY }}/todo-app-backend:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
-      - name: Build and push frontend image
-        uses: docker/build-push-action@v5
-        with:
-          context: ./frontend
-          file: ./frontend/Dockerfile.prod
-          push: true
-          platforms: linux/amd64,linux/arm64
-          tags: |
-            public.ecr.aws/${{ vars.ECR_REPOSITORY }}/todo-app-frontend:${{ github.sha }}
-            public.ecr.aws/${{ vars.ECR_REPOSITORY }}/todo-app-frontend:latest
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-          build-args: |
-            REACT_APP_API_URL=/api

@@ -50,7 +50,7 @@ dnf install -y jq
 mkdir -p /opt/todo-app
 chown ec2-user:ec2-user /opt/todo-app
 
-# Create CloudWatch Agent configuration
+# Create CloudWatch Agent configuration (no nginx logs since frontend is on S3/CloudFront)
 cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'CWAGENTEOF'
 {
   "metrics": {
@@ -98,16 +98,6 @@ cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'CWAGE
             "file_path": "/opt/todo-app/docker-compose.log",
             "log_group_name": "/aws/ec2/todo-app/docker-compose",
             "log_stream_name": "{instance_id}"
-          },
-          {
-            "file_path": "/var/log/nginx/access.log",
-            "log_group_name": "/aws/ec2/todo-app/nginx-access",
-            "log_stream_name": "{instance_id}"
-          },
-          {
-            "file_path": "/var/log/nginx/error.log",
-            "log_group_name": "/aws/ec2/todo-app/nginx-error",
-            "log_stream_name": "{instance_id}"
           }
         ]
       }
@@ -123,7 +113,7 @@ CWAGENTEOF
   -s \
   -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
 
-# Create a script to fetch secrets from SSM Parameter Store
+# Create a script to fetch secrets from SSM Parameter Store (DB password + RDS endpoint)
 cat > /opt/todo-app/fetch-secrets.sh <<'SECRETEOF'
 #!/bin/bash
 set -euo pipefail
@@ -140,15 +130,40 @@ else
   echo "Failed to fetch DB password from SSM"
   exit 1
 fi
+
+# Fetch RDS endpoint from SSM Parameter Store
+ENDPOINT_PARAM="/todo-app/db/endpoint"
+DB_HOST=$(aws ssm get-parameter --name "$ENDPOINT_PARAM" --region us-east-1 --query "Parameter.Value" --output text)
+if [ -n "$DB_HOST" ]; then
+  printf '%s\n' "$DB_HOST" > /tmp/db_host.txt
+  chmod 644 /tmp/db_host.txt
+  echo "Successfully fetched RDS endpoint: $DB_HOST"
+else
+  echo "Failed to fetch RDS endpoint from SSM"
+  exit 1
+fi
+
+# Fetch DB port from SSM Parameter Store
+PORT_PARAM="/todo-app/db/port"
+DB_PORT=$(aws ssm get-parameter --name "$PORT_PARAM" --region us-east-1 --query "Parameter.Value" --output text)
+if [ -n "$DB_PORT" ]; then
+  printf '%s\n' "$DB_PORT" > /tmp/db_port.txt
+  chmod 644 /tmp/db_port.txt
+  echo "Successfully fetched DB port: $DB_PORT"
+else
+  echo "Failed to fetch DB port from SSM, using default 5432"
+  printf '5432\n' > /tmp/db_port.txt
+  chmod 644 /tmp/db_port.txt
+fi
 SECRETEOF
 
 chmod +x /opt/todo-app/fetch-secrets.sh
 chown ec2-user:ec2-user /opt/todo-app/fetch-secrets.sh
 
-# Create systemd service for the application
+# Create systemd service for the application (backend only, DB on RDS, frontend on S3/CloudFront)
 cat > /etc/systemd/system/todo-app.service <<'SVCDEOF'
 [Unit]
-Description=Todo App Docker Compose
+Description=Todo App Docker Compose (Backend)
 Requires=docker.service
 After=docker.service network-online.target
 Wants=network-online.target
@@ -158,7 +173,7 @@ Type=oneshot
 RemainAfterExit=yes
 WorkingDirectory=/opt/todo-app
 ExecStartPre=/opt/todo-app/fetch-secrets.sh
-ExecStart=/bin/bash -c 'source /tmp/db_password.txt && export DB_USER=todo_user && export DB_NAME=todo_app_aws_ec2_db && export DB_PASSWORD=$(cat /tmp/db_password.txt) && export REACT_APP_API_URL=/api && export ECR_REPOSITORY=${ecr_repository_id} && docker compose -f docker-compose.prod.yml up -d --remove-orphans'
+ExecStart=/bin/bash -c 'source /tmp/db_password.txt && export DB_USER=todo_user && export DB_NAME=todo_app_aws_ec2_db && export DB_PASSWORD=$(cat /tmp/db_password.txt) && export DB_HOST=$(cat /tmp/db_host.txt) && export DB_PORT=$(cat /tmp/db_port.txt) && export ECR_REPOSITORY=${ecr_repository_id} && docker compose -f docker-compose.prod.yml up -d --remove-orphans'
 ExecStop=/bin/bash -c 'cd /opt/todo-app && docker compose -f docker-compose.prod.yml down'
 User=ec2-user
 Group=ec2-user
