@@ -92,7 +92,11 @@ main() {
 
     # Initialize Terraform
     log "Initializing Terraform..."
-    if ! terraform init -upgrade >/dev/null 2>&1; then
+    if [[ ! -f backend.hcl ]]; then
+        error "terraform/backend.hcl not found; run make bootstrap-state first"
+        exit 2
+    fi
+    if ! terraform init -upgrade -reconfigure -backend-config=backend.hcl >/dev/null 2>&1; then
         error "Terraform init failed"
         exit 2
     fi

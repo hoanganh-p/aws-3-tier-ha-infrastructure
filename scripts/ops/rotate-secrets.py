@@ -9,6 +9,7 @@ import secrets
 import string
 import sys
 from datetime import datetime
+from pathlib import Path
 from typing import Optional
 
 def generate_password(length: int = 32) -> str:
@@ -114,7 +115,11 @@ def deploy_new_password(ssm_client, asg_name: str, region: str, new_password: st
             commands = [
                 f"printf '%s\\n' '{new_password}' > /tmp/db_password.txt",
                 "chmod 600 /tmp/db_password.txt",
-                "cd /opt/todo-app && docker compose -f docker-compose.prod.yml up -d --remove-orphans --force-recreate",
+                "CURRENT_IMAGE=$(docker inspect --format '{{.Config.Image}}' todo-app-backend)",
+                "export ECR_REPOSITORY=${ECR_REPOSITORY:-$(printf '%s' \"$CURRENT_IMAGE\" | cut -d/ -f2)}",
+                "export BACKEND_IMAGE_TAG=${CURRENT_IMAGE##*:}",
+                "export DB_USER=todo_user DB_NAME=todo_app_aws_ec2_db DB_PASSWORD=\"$(cat /tmp/db_password.txt)\" DB_HOST=\"$(cat /tmp/db_host.txt)\" DB_PORT=\"$(cat /tmp/db_port.txt)\"",
+                "cd /opt/todo-app && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --remove-orphans --force-recreate",
                 "sleep 15",
                 "curl -f http://localhost:8080/health || exit 1"
             ]
@@ -151,7 +156,7 @@ def main():
     parser.add_argument('--no-deploy', action='store_true', help='Skip deploying to instances')
     args = parser.parse_args()
 
-    tf_dir = '/home/anhp/workspace/todo-app-aws-ec2/terraform'
+    tf_dir = str(Path(__file__).resolve().parents[2] / 'terraform')
     region = 'us-east-1'
 
     print("=" * 50)
@@ -177,7 +182,7 @@ def main():
     print(f"ASG Name: {asg_name}")
 
     # Get current password
-    current_password = get_ssm_parameter(ssm, f'/todo-app/{args.environment}/db/password', decrypt=True)
+    current_password = get_ssm_parameter(ssm, '/todo-app/db/password', decrypt=True)
     if current_password:
         print(f"Current password: {'*' * len(current_password)}")
     else:
@@ -210,7 +215,7 @@ def main():
     # 2. Update SSM parameter
     print("\n2. Updating SSM parameter...")
     description = f"Rotated on {datetime.utcnow().isoformat()}Z"
-    if not put_ssm_parameter(ssm, f'/todo-app/{args.environment}/db/password', new_password,
+    if not put_ssm_parameter(ssm, '/todo-app/db/password', new_password,
                              'SecureString', description):
         print("ERROR: Failed to update SSM parameter")
         sys.exit(1)

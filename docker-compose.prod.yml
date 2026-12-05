@@ -6,6 +6,8 @@ services:
     image: public.ecr.aws/${ECR_REPOSITORY:-hoanganh-p}/todo-app-backend:${BACKEND_IMAGE_TAG:?BACKEND_IMAGE_TAG is required}
     container_name: todo-app-aws-ec2-backend
     restart: unless-stopped
+    ports:
+      - "8080:8080"
     environment:
       DB_HOST: ${DB_HOST:?DB_HOST is required}
       DB_PORT: ${DB_PORT:-5432}

@@ -24,6 +24,7 @@ permissions:
 env:
   AWS_REGION: us-east-1
   TF_VERSION: '1.9.5'
+  TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
 
 jobs:
   deploy-infrastructure:
@@ -44,7 +45,7 @@ jobs:
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: arn:aws:iam::262232992721:role/GitHubActionsDeployRole
+          role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Setup Terraform
@@ -54,7 +55,14 @@ jobs:
 
       - name: Terraform Init
         working-directory: ./terraform
-        run: terraform init -reconfigure -backend-config=backend.hcl.example
+        run: |
+          test -n "$TF_STATE_BUCKET" || { echo "TF_STATE_BUCKET repository variable is required"; exit 1; }
+          terraform init -reconfigure \
+            -backend-config="bucket=$TF_STATE_BUCKET" \
+            -backend-config="key=todo-app-ec2/terraform.tfstate" \
+            -backend-config="region=$AWS_REGION" \
+            -backend-config="dynamodb_table=terraform-locks" \
+            -backend-config="encrypt=true"
 
       - name: Terraform Plan
         working-directory: ./terraform
@@ -99,7 +107,7 @@ jobs:
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: arn:aws:iam::262232992721:role/GitHubActionsDeployRole
+          role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Get ASG Instances
@@ -123,7 +131,7 @@ jobs:
               --parameters 'commands=[
                 "cd /opt/todo-app",
                 "sudo chown -R ec2-user:ec2-user /opt/todo-app",
-                "if [ ! -d .git ]; then git clone https://github.com/hoanganh-p/aws-3-tier-ha-infrastructure.git .; else git pull origin main; fi",
+                "if [ ! -d .git ]; then git clone https://github.com/${{ github.repository }}.git .; else git pull origin main; fi",
                 "/opt/todo-app/fetch-secrets.sh",
                 "export DB_USER=todo_user",
                 "export DB_NAME=todo_app_aws_ec2_db",
@@ -132,10 +140,10 @@ jobs:
                 "export DB_PORT=5432",
                 "export ECR_REPOSITORY='"${{ vars.ECR_REPOSITORY }}"'",
                 "export BACKEND_IMAGE_TAG=${{ github.event.workflow_run.head_sha || github.sha }}",
-                "docker compose -f docker-compose.prod.yml pull",
-                "docker compose -f docker-compose.prod.yml up -d --remove-orphans",
+                "docker compose -f docker-compose.yml -f docker-compose.prod.yml pull",
+                "docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --remove-orphans",
                 "sleep 15",
-                "docker compose -f docker-compose.prod.yml ps",
+                "docker compose -f docker-compose.yml -f docker-compose.prod.yml ps",
                 "curl -f http://localhost:8080/health || exit 1",
                 "curl -f http://localhost:8080/api/tasks || exit 1"
               ]' \
@@ -169,11 +177,10 @@ jobs:
       - name: Post-deployment verification
         run: |
           sleep 5
-          # Backend health check via ALB DNS
-          curl -f http://${{ needs.deploy-infrastructure.outputs.alb_dns_name }}/health || exit 1
-          curl -f http://${{ needs.deploy-infrastructure.outputs.alb_dns_name }}/api/tasks || exit 1
+          # ALB accepts traffic from CloudFront only; validate the API through CloudFront.
+          curl -f "${{ needs.deploy-infrastructure.outputs.cloudfront_url }}/api/tasks" || exit 1
           # Frontend health check via CloudFront
           curl -f ${{ needs.deploy-infrastructure.outputs.cloudfront_url }}/ || exit 1
           echo "Deployment successful!"
           echo "Frontend: ${{ needs.deploy-infrastructure.outputs.cloudfront_url }}"
-          echo "Backend API: http://${{ needs.deploy-infrastructure.outputs.alb_dns_name }}"
+          echo "Backend API: ${{ needs.deploy-infrastructure.outputs.cloudfront_url }}/api"

@@ -194,6 +194,11 @@ output "asg_name" {
   value       = module.asg.asg_name
 }
 
+output "ecr_repository_id" {
+  description = "ECR Public registry alias used for backend images"
+  value       = var.ecr_repository_id
+}
+
 output "alb_dns_name" {
   description = "ALB DNS name"
   value       = module.alb.alb_dns_name

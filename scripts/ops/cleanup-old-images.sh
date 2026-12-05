@@ -55,21 +55,24 @@ main() {
 
     parse_tf_outputs "$TERRAFORM_DIR" "TF_"
     export AWS_REGION="${AWS_REGION:-$DEFAULT_REGION}"
-    export ECR_REPOSITORY="${ECR_REPOSITORY:-${TF_ECR_REPOSITORY_ID:-j1e7s5i4}}"
+    if [[ -z "${ECR_PUBLIC_REGISTRY_ID:-}" ]]; then
+        error "ECR_PUBLIC_REGISTRY_ID is required to manage ECR Public images"
+        return 1
+    fi
 
     local repos=("todo-app-backend" "todo-app-frontend")
 
     for repo in "${repos[@]}"; do
-        local full_repo="${ECR_REPOSITORY}/${repo}"
-        log "Processing repository: $full_repo"
+        log "Processing ECR Public repository: $repo"
 
         # Get all image tags sorted by push date (newest first)
         local image_details
-        image_details=$(aws ecr describe-images \
-            --repository-name "$full_repo" \
-            --region "$AWS_REGION" \
+        image_details=$(aws ecr-public describe-images \
+            --repository-name "$repo" \
+            --registry-id "$ECR_PUBLIC_REGISTRY_ID" \
+            --region us-east-1 \
             --output json 2>/dev/null) || {
-            warn "Repository not found or no images: $full_repo"
+            warn "Repository not found or no images: $repo"
             continue
         }
 
@@ -103,10 +106,11 @@ main() {
                 log "  [DRY RUN] Would delete: $tag"
             else
                 log "  Deleting: $tag"
-                aws ecr batch-delete-image \
-                    --repository-name "$full_repo" \
+                aws ecr-public batch-delete-image \
+                    --repository-name "$repo" \
+                    --registry-id "$ECR_PUBLIC_REGISTRY_ID" \
                     --image-ids imageTag="$tag" \
-                    --region "$AWS_REGION" \
+                    --region us-east-1 \
                     --output json >/dev/null
             fi
         done <<< "$to_delete"

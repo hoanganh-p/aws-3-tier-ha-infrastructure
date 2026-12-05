@@ -4,6 +4,14 @@
 
 **Automated High-Availability 3-Tier Web Infrastructure on AWS**
 
+## System context
+
+![System context diagram showing request flow, AWS resources, and deployment pipeline](images/system-context.png)
+
+The diagram shows the configured architecture. Route 53 custom DNS and
+custom-domain certificates are optional; the application can use CloudFront's
+default domain and certificate.
+
 ## Architecture goals
 
 - Serve a React frontend globally through CloudFront and S3.

@@ -91,12 +91,13 @@ put_ssm_param() {
 ecr_image_exists() {
     local repo="$1"
     local tag="$2"
-    local region="${AWS_REGION:-us-east-1}"
+    local registry_id="${ECR_PUBLIC_REGISTRY_ID:?ECR_PUBLIC_REGISTRY_ID is required}"
 
-    aws_retry aws ecr describe-images \
+    aws_retry aws ecr-public describe-images \
         --repository-name "$repo" \
+        --registry-id "$registry_id" \
         --image-ids imageTag="$tag" \
-        --region "$region" \
+        --region us-east-1 \
         --query 'imageDetails[0].imageDigest' \
         --output text 2>/dev/null | grep -q '^sha256:'
 }

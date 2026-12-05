@@ -4,6 +4,8 @@ A full-stack Todo application deployed on AWS with Terraform, Docker and GitHub 
 
 ## Architecture
 
+![System context diagram of the AWS 3-tier application](docs/images/system-context.png)
+
 - React frontend hosted in S3 and delivered through CloudFront.
 - Go/Gin REST API running in Docker on EC2 instances.
 - PostgreSQL provided by Amazon RDS.
@@ -12,7 +14,7 @@ A full-stack Todo application deployed on AWS with Terraform, Docker and GitHub 
 - AWS WAF protects CloudFront with managed rules and per-IP rate limiting.
 - CloudWatch dashboards and alarms provide infrastructure and application visibility.
 - Optional Route53 and ACM configuration supports a custom HTTPS domain.
-- S3 with native lockfile state provides remote Terraform state storage.
+- S3 with DynamoDB locking provides remote Terraform state storage.
 
 ```text
 Browser -> CloudFront -> S3 (React)
@@ -35,16 +37,25 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 ```bash
 make bootstrap-state
 cd terraform
-terraform init -reconfigure -backend-config=backend.hcl.example
-terraform plan -var-file=environments/dev.tfvars
-terraform apply -var-file=environments/dev.tfvars
+terraform init -reconfigure -backend-config=backend.hcl
+terraform plan -var-file=environments/dev.tfvars -var="ecr_repository_id=<ECR-Public-alias>"
+terraform apply -var-file=environments/dev.tfvars -var="ecr_repository_id=<ECR-Public-alias>"
 ```
 
 Use `environments/prod.tfvars` for the production configuration.
+`make bootstrap-state` creates `terraform/backend.hcl`; it is local-only and ignored by Git.
 
 ## CI/CD
 
 GitHub Actions performs Terraform formatting, validation, TFLint, Checkov, Go tests, frontend builds and backend Docker image builds. CD uses protected GitHub environments and SSM to update all in-service ASG instances.
+
+Configure these GitHub repository variables before running the workflows:
+
+- `AWS_ROLE_TO_ASSUME`: full IAM role ARN trusted by GitHub OIDC.
+- `TF_STATE_BUCKET`: S3 bucket created by `make bootstrap-state`.
+- `ECR_REPOSITORY`: ECR Public registry alias used in image URLs.
+- `ECR_PUBLIC_REGISTRY_ID`: AWS account ID that owns the ECR Public repositories.
+- `KEY_PAIR_NAME`: EC2 key pair name.
 
 ## Operations
 

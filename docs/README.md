@@ -25,5 +25,7 @@ This directory documents the architecture, implementation and operations of the 
 
 ## Diagrams
 
-- [Architecture diagram - PNG](images/architecture.drawio.png)
-- [Architecture diagram - editable source](images/architecture.drawio)
+- [System context](images/system-context.png)
+- [Deployment flow](images/deployment-flow.png)
+- [Network detail](images/network-detail.png)
+- [Architecture diagram - editable source](images/architecture-overview.drawio)

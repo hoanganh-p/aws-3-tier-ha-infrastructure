@@ -1,6 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 
+readonly SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly PROJECT_ROOT="$(dirname "$(dirname "$SCRIPT_DIR")")"
 readonly AWS_REGION="${AWS_REGION:-us-east-1}"
 readonly ACCOUNT_ID="${1:-$(aws sts get-caller-identity --query Account --output text)}"
 readonly STATE_BUCKET="todo-app-terraform-state-${ACCOUNT_ID}"
@@ -42,6 +44,15 @@ aws dynamodb describe-table --table-name "$LOCK_TABLE" --region "$AWS_REGION" >/
     --billing-mode PAY_PER_REQUEST \
     --region "$AWS_REGION" >/dev/null
 
+cat > "$PROJECT_ROOT/terraform/backend.hcl" <<EOF
+bucket         = "$STATE_BUCKET"
+key            = "todo-app-ec2/terraform.tfstate"
+region         = "$AWS_REGION"
+dynamodb_table = "$LOCK_TABLE"
+encrypt        = true
+EOF
+
 echo "Terraform backend bootstrap complete:"
 echo "  Bucket: $STATE_BUCKET"
 echo "  Lock table: $LOCK_TABLE"
+echo "  Backend config: $PROJECT_ROOT/terraform/backend.hcl"

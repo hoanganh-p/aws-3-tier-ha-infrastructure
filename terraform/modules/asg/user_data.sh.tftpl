@@ -173,8 +173,8 @@ Type=oneshot
 RemainAfterExit=yes
 WorkingDirectory=/opt/todo-app
 ExecStartPre=/opt/todo-app/fetch-secrets.sh
-ExecStart=/bin/bash -c 'source /tmp/db_password.txt && export DB_USER=todo_user && export DB_NAME=todo_app_aws_ec2_db && export DB_PASSWORD=$(cat /tmp/db_password.txt) && export DB_HOST=$(cat /tmp/db_host.txt) && export DB_PORT=$(cat /tmp/db_port.txt) && export ECR_REPOSITORY=${ecr_repository_id} && docker compose -f docker-compose.prod.yml up -d --remove-orphans'
-ExecStop=/bin/bash -c 'cd /opt/todo-app && docker compose -f docker-compose.prod.yml down'
+ExecStart=/bin/bash -c 'export DB_USER=todo_user && export DB_NAME=todo_app_aws_ec2_db && export DB_PASSWORD=$(cat /tmp/db_password.txt) && export DB_HOST=$(cat /tmp/db_host.txt) && export DB_PORT=$(cat /tmp/db_port.txt) && export ECR_REPOSITORY=${ecr_repository_id} && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --remove-orphans'
+ExecStop=/bin/bash -c 'cd /opt/todo-app && docker compose -f docker-compose.yml -f docker-compose.prod.yml down'
 User=ec2-user
 Group=ec2-user
 Environment=ECR_REPOSITORY_ID=${ecr_repository_id}

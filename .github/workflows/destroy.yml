@@ -24,6 +24,7 @@ env:
   AWS_REGION: us-east-1
   TF_VERSION: '1.9'
   TF_PLUGIN_CACHE_DIR: ~/.terraform.d/plugin-cache
+  TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
 
 jobs:
   destroy:
@@ -38,7 +39,7 @@ jobs:
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          role-to-assume: arn:aws:iam::262232992721:role/GitHubActionsDeployRole
+          role-to-assume: ${{ vars.AWS_ROLE_TO_ASSUME }}
           aws-region: ${{ env.AWS_REGION }}
 
       - name: Setup Terraform
@@ -59,7 +60,14 @@ jobs:
 
       - name: Terraform Init
         working-directory: ./terraform
-        run: terraform init -upgrade -reconfigure -backend-config=backend.hcl.example
+        run: |
+          test -n "$TF_STATE_BUCKET" || { echo "TF_STATE_BUCKET repository variable is required"; exit 1; }
+          terraform init -upgrade -reconfigure \
+            -backend-config="bucket=$TF_STATE_BUCKET" \
+            -backend-config="key=todo-app-ec2/terraform.tfstate" \
+            -backend-config="region=$AWS_REGION" \
+            -backend-config="dynamodb_table=terraform-locks" \
+            -backend-config="encrypt=true"
 
       - name: Terraform Plan (Destroy)
         working-directory: ./terraform

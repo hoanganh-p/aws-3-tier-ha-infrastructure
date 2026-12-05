@@ -22,7 +22,7 @@ variable "public_subnet_ids" {
 variable "cloudfront_prefix_list_id" {
   description = "CloudFront managed prefix list ID for region"
   type        = string
-  default     = "pl-3e8b8c55" # us-east-1
+  default     = "pl-3e8b8c55"
 }
 
 variable "ssh_cidr" {

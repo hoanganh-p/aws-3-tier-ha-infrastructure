@@ -1,5 +1,9 @@
 # CI/CD Pipeline
 
+## Deployment flow
+
+![Deployment flow from GitHub Actions to AWS](images/deployment-flow.png)
+
 ## CI workflow
 
 The CI workflow runs on pushes to `main` and `develop`, and on pull requests to `main`.
@@ -28,7 +32,7 @@ Stages:
 3. Send deployment commands through SSM.
 4. Wait for each SSM command invocation.
 5. Check command status and return an error on failure.
-6. Verify backend health directly and through the ALB.
+6. Verify backend health on each instance and through CloudFront.
 7. Verify frontend availability through CloudFront.
 
 CD and destroy workflows use GitHub protected environments.
@@ -55,7 +59,7 @@ Clone or pull repository
 -> Pull immutable Docker image
 -> Recreate backend container
 -> Verify Docker health
--> Verify local and ALB endpoints
+-> Verify local endpoint and CloudFront API route
 ```
 
 ## Rollback
@@ -72,10 +76,14 @@ The rollback workflow validates that the target image exists before sending SSM 
 
 Configure repository variables:
 
+- `AWS_ROLE_TO_ASSUME`
+- `TF_STATE_BUCKET`
 - `ECR_REPOSITORY`
+- `ECR_PUBLIC_REGISTRY_ID`
 - `KEY_PAIR_NAME`
 
-Configure an AWS deployment role trusted through GitHub OIDC.
+Configure an AWS deployment role trusted through GitHub OIDC. The trust policy must
+match this repository and the AWS account where the role is created.
 
 Optional protection:
 

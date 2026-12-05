@@ -92,7 +92,13 @@ main() {
 
     # 2. Initialize
     log "Initializing..."
-    if terraform init -upgrade >/dev/null 2>&1; then
+    local init_args=(-upgrade -reconfigure)
+    if [[ -f backend.hcl ]]; then
+        init_args+=(-reconfigure -backend-config=backend.hcl)
+    else
+        init_args+=(-backend=false)
+    fi
+    if terraform init "${init_args[@]}" >/dev/null 2>&1; then
         log "✅ Terraform init"
     else
         error "❌ Terraform init failed"
@@ -186,6 +192,11 @@ main() {
 
     # 12. Run plan if requested
     if [[ "$RUN_PLAN" == "true" ]]; then
+        if [[ ! -f backend.hcl ]]; then
+            error "Terraform plan requires terraform/backend.hcl; run make bootstrap-state first"
+            ((VALIDATION_ERRORS++))
+            exit "$VALIDATION_ERRORS"
+        fi
         log "Running terraform plan for $ENVIRONMENT..."
         if terraform plan -var-file="environments/$ENVIRONMENT.tfvars" -detailed-exitcode -out=tfplan.binary; then
             log "✅ Plan successful (no changes)"

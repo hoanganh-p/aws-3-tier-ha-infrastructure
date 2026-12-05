@@ -160,7 +160,7 @@ ci-local: lint test validate ## Run full CI pipeline locally
 
 # Terraform shortcuts
 tf-init: ## Initialize Terraform
-	cd terraform && terraform init -upgrade
+	cd terraform && terraform init -upgrade -reconfigure -backend-config=backend.hcl
 
 tf-fmt: ## Format Terraform files
 	cd terraform && terraform fmt -recursive
@@ -179,8 +179,9 @@ aws-ssm-params: ## List SSM parameters for this app
 	aws ssm describe-parameters --parameter-filters "Key=Name,Option=BeginsWith,Values=/todo-app/"
 
 aws-ecr-images: ## List ECR images
-	aws ecr describe-images --repository-name todo-app-backend --registry-id j1e7s5i4 --query 'imageDetails[*].[imageTags[0],imagePushedAt,imageSizeInBytes]' --output table
-	aws ecr describe-images --repository-name todo-app-frontend --registry-id j1e7s5i4 --query 'imageDetails[*].[imageTags[0],imagePushedAt,imageSizeInBytes]' --output table
+	@test -n "$(ECR_PUBLIC_REGISTRY_ID)" || { echo "Set ECR_PUBLIC_REGISTRY_ID to the owning AWS account ID"; exit 1; }
+	aws ecr-public describe-images --repository-name todo-app-backend --registry-id $(ECR_PUBLIC_REGISTRY_ID) --region us-east-1 --query 'imageDetails[*].[imageTags[0],imagePushedAt,imageSizeInBytes]' --output table
+	aws ecr-public describe-images --repository-name todo-app-frontend --registry-id $(ECR_PUBLIC_REGISTRY_ID) --region us-east-1 --query 'imageDetails[*].[imageTags[0],imagePushedAt,imageSizeInBytes]' --output table
 
 # Script permissions
 chmod-scripts: ## Make all scripts executable

@@ -68,9 +68,12 @@ variable "volume_size" {
 }
 
 variable "ecr_repository_id" {
-  description = "ECR Public registry ID"
+  description = "ECR Public registry alias used in backend image URLs"
   type        = string
-  default     = "j1e7s5i4"
+  validation {
+    condition     = length(trimspace(var.ecr_repository_id)) > 0
+    error_message = "Set ecr_repository_id to the ECR Public registry alias."
+  }
 }
 
 variable "metrics_interval" {

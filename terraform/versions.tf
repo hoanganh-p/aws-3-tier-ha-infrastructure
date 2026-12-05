@@ -17,10 +17,5 @@ terraform {
   }
 
   backend "s3" {
-    bucket         = "todo-app-terraform-state-262232992721"
-    key            = "todo-app-ec2/terraform.tfstate"
-    region         = "us-east-1"
-    dynamodb_table = "terraform-locks"
-    encrypt        = true
   }
 }

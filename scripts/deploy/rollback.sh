@@ -30,7 +30,8 @@ Options:
 
 Environment Variables:
   AWS_REGION            AWS region [default: us-east-1]
-  ECR_REPOSITORY        ECR repository ID
+  ECR_REPOSITORY        ECR Public registry alias used in image URLs
+  ECR_PUBLIC_REGISTRY_ID AWS account ID that owns the ECR Public repository
   SLACK_WEBHOOK_URL     Webhook for notifications
 EOF
             exit 0
@@ -50,6 +51,7 @@ debug() { log_debug "$@"; }
 ROLLBACK_ID="rollback-$(date +%Y%m%d-%H%M%S)-$$"
 ASG_NAME=""
 ALB_DNS=""
+CLOUDFRONT_URL=""
 INSTANCE_IDS=()
 
 confirm() {
@@ -69,13 +71,30 @@ main() {
 
     parse_tf_outputs "$TERRAFORM_DIR" "TF_"
     export AWS_REGION="${AWS_REGION:-$DEFAULT_REGION}"
-    export ECR_REPOSITORY="${ECR_REPOSITORY:-${TF_ECR_REPOSITORY_ID:-j1e7s5i4}}"
+    export ECR_REPOSITORY="${ECR_REPOSITORY:-${TF_ECR_REPOSITORY_ID:-}}"
+    if [[ -z "$ECR_REPOSITORY" ]]; then
+        error "ECR_REPOSITORY is required (set it in the environment or Terraform)"
+        exit 1
+    fi
+    if [[ -z "${ECR_PUBLIC_REGISTRY_ID:-}" ]]; then
+        error "ECR_PUBLIC_REGISTRY_ID is required to validate ECR Public images"
+        exit 1
+    fi
+    if [[ ! "$ECR_REPOSITORY" =~ ^[A-Za-z0-9_.-]+$ ]]; then
+        error "ECR_REPOSITORY contains unsupported characters"
+        exit 1
+    fi
 
     ASG_NAME="${TF_ASG_NAME:-}"
     ALB_DNS="${TF_ALB_DNS_NAME:-}"
+    CLOUDFRONT_URL="${TF_CLOUDFRONT_DISTRIBUTION_URL:-}"
 
     if [[ -z "$ASG_NAME" || "$ASG_NAME" == "None" ]]; then
         error "ASG name not found in Terraform outputs"
+        exit 1
+    fi
+    if [[ -z "$CLOUDFRONT_URL" || "$CLOUDFRONT_URL" == "None" ]]; then
+        error "CloudFront URL not found in Terraform outputs"
         exit 1
     fi
 
@@ -88,12 +107,16 @@ main() {
         error "No previous tag specified and none found in SSM"
         exit 1
     fi
+    if [[ ! "$PREVIOUS_TAG" =~ ^[A-Za-z0-9_.-]+$ ]]; then
+        error "Image tag contains unsupported characters"
+        exit 1
+    fi
 
     log "Rolling back to: $PREVIOUS_TAG"
     confirm
 
     # Validate ECR image exists
-    if ! ecr_image_exists "${ECR_REPOSITORY}/todo-app-backend" "$PREVIOUS_TAG"; then
+    if ! ecr_image_exists "todo-app-backend" "$PREVIOUS_TAG"; then
         error "Rollback image not found in ECR: ${ECR_REPOSITORY}/todo-app-backend:$PREVIOUS_TAG"
         exit 1
     fi
@@ -127,20 +150,21 @@ git reset --hard origin/main
 
 /opt/todo-app/fetch-secrets.sh
 
-source /tmp/db_password.txt
 export DB_USER=todo_user
 export DB_NAME=todo_app_aws_ec2_db
 export DB_PASSWORD=$(cat /tmp/db_password.txt)
 export DB_HOST=$(cat /tmp/db_host.txt)
 export DB_PORT=$(cat /tmp/db_port.txt)
-export ECR_REPOSITORY=${ECR_REPOSITORY}
-export BACKEND_IMAGE_TAG=${PREVIOUS_TAG}
+CURRENT_IMAGE=$(docker inspect --format '{{.Config.Image}}' todo-app-backend)
+export ECR_REPOSITORY="${CURRENT_IMAGE#public.ecr.aws/}"
+export ECR_REPOSITORY="${ECR_REPOSITORY%%/*}"
+export BACKEND_IMAGE_TAG=__ROLLBACK_TAG__
 
-docker compose -f docker-compose.prod.yml pull
-docker compose -f docker-compose.prod.yml up -d --remove-orphans --force-recreate
+docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --remove-orphans --force-recreate
 
 sleep 10
-docker compose -f docker-compose.prod.yml ps
+docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
 
 curl -f http://localhost:8080/health || exit 1
 curl -f http://localhost:8080/api/tasks || exit 1
@@ -148,6 +172,7 @@ curl -f http://localhost:8080/api/tasks || exit 1
 echo "Rollback successful on $(hostname)!"
 SCRIPT_EOF
     )
+    rollback_script="${rollback_script//__ROLLBACK_TAG__/$PREVIOUS_TAG}"
 
     local command_output=$(aws_retry ssm send-command \
         --instance-ids "${INSTANCE_IDS[@]}" \
@@ -180,12 +205,12 @@ SCRIPT_EOF
         fi
     done
 
-    # Health check via ALB
-    log "Verifying rollback via ALB..."
-    if wait_for_http "http://$ALB_DNS/health" 60 5 200; then
-        log "ALB health check passed ✅"
+    # ALB accepts traffic from CloudFront only.
+    log "Verifying rollback via CloudFront..."
+    if wait_for_http "$CLOUDFRONT_URL/api/tasks" 60 5 200; then
+        log "CloudFront API health check passed ✅"
     else
-        error "ALB health check failed after rollback"
+        error "CloudFront API health check failed after rollback"
         exit 1
     fi
 
@@ -193,7 +218,7 @@ SCRIPT_EOF
     put_ssm_param "/todo-app/${ENVIRONMENT}/current-image-tag" "$PREVIOUS_TAG" "String" \
         "Rolled back on $(date -u +%Y-%m-%dT%H:%M:%SZ) by $ROLLBACK_ID"
 
-    send_notification "🔄 *Rollback Completed*\nEnvironment: $ENVIRONMENT\nRolled back to: $PREVIOUS_TAG\nRollback ID: $ROLLBACK_ID\nALB: http://$ALB_DNS" "#ffaa00"
+    send_notification "🔄 *Rollback Completed*\nEnvironment: $ENVIRONMENT\nRolled back to: $PREVIOUS_TAG\nRollback ID: $ROLLBACK_ID\nAPI: $CLOUDFRONT_URL/api" "#ffaa00"
 
     log "=========================================="
     log "Rollback completed successfully! 🎉"
