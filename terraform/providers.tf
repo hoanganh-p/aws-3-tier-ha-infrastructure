@@ -6,7 +6,7 @@ provider "aws" {
       Project     = "TodoApp"
       Environment = var.environment
       ManagedBy   = "Terraform"
-      Repository  = "github.com/hoanganh-p/todo-app-aws-ec2"
+      Repository  = "github.com/hoanganh-p/aws-3-tier-ha-infrastructure"
     }
   }
 }

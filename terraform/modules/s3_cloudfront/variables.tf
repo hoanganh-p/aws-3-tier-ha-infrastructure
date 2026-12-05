@@ -28,3 +28,27 @@ variable "backend_origin_domain" {
   description = "Backend origin domain (EC2 public IP or ALB DNS)"
   type        = string
 }
+
+variable "domain_name" {
+  description = "Optional custom CloudFront domain name"
+  type        = string
+  default     = ""
+}
+
+variable "acm_certificate_arn" {
+  description = "Optional ACM certificate ARN in us-east-1 for CloudFront"
+  type        = string
+  default     = ""
+}
+
+variable "hosted_zone_id" {
+  description = "Optional Route53 hosted zone ID"
+  type        = string
+  default     = ""
+}
+
+variable "web_acl_id" {
+  description = "Optional WAF web ACL ARN"
+  type        = string
+  default     = ""
+}

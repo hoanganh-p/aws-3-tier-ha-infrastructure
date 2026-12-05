@@ -21,6 +21,7 @@ frontend/.env.*.local
 *.tfvars
 *.tfvars.json
 terraform.tfvars
+!terraform/environments/*.tfvars
 .terraform.lock.hcl
 
 # Logs

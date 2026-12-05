@@ -46,7 +46,7 @@ jobs:
 
       - name: Initialize Terraform
         working-directory: ./terraform
-        run: terraform init -upgrade
+        run: terraform init -upgrade -reconfigure -backend-config=backend.hcl.example
 
       - name: Check formatting
         working-directory: ./terraform
@@ -55,6 +55,18 @@ jobs:
       - name: Validate configuration
         working-directory: ./terraform
         run: terraform validate
+
+      - name: Install infrastructure security scanners
+        run: |
+          pip install --user checkov
+          curl -s https://raw.githubusercontent.com/terraform-linters/tflint/master/install_linux.sh | bash
+
+      - name: Run TFLint
+        working-directory: ./terraform
+        run: tflint --recursive
+
+      - name: Run Checkov
+        run: checkov -d terraform --quiet --compact
 
       - name: Run terraform plan
         working-directory: ./terraform

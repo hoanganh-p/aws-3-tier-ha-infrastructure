@@ -28,6 +28,7 @@ env:
 jobs:
   deploy-infrastructure:
     name: Deploy Infrastructure (Terraform)
+    environment: ${{ github.event.inputs.environment || 'production' }}
     if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     outputs:
@@ -53,7 +54,7 @@ jobs:
 
       - name: Terraform Init
         working-directory: ./terraform
-        run: terraform init
+        run: terraform init -reconfigure -backend-config=backend.hcl.example
 
       - name: Terraform Plan
         working-directory: ./terraform
@@ -84,6 +85,7 @@ jobs:
 
   deploy-application:
     name: Deploy Application to ASG (Backend)
+    environment: ${{ github.event.inputs.environment || 'production' }}
     needs: deploy-infrastructure
     if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
@@ -109,43 +111,27 @@ jobs:
             --output text)
           echo "instance_ids=$INSTANCE_IDS" >> $GITHUB_OUTPUT
 
-      - name: Get Database Password from SSM Parameter Store
-        id: get-secret
-        run: |
-          DB_PASSWORD=$(aws ssm get-parameter \
-            --name "/todo-app/db/password" \
-            --with-decryption \
-            --region ${{ env.AWS_REGION }} \
-            --query "Parameter.Value" --output text)
-          echo "db_password=$DB_PASSWORD" >> $GITHUB_OUTPUT
-
-      - name: Get RDS Endpoint from Terraform Output
-        id: get-rds
-        run: |
-          echo "rds_endpoint=${{ needs.deploy-infrastructure.outputs.rds_endpoint }}" >> $GITHUB_OUTPUT
-
       - name: Deploy via SSM (to all ASG instances)
         run: |
           INSTANCE_IDS=(${{ steps.get-asg-instances.outputs.instance_ids }})
-
           for INSTANCE_ID in "${INSTANCE_IDS[@]}"; do
             echo "Deploying to instance: $INSTANCE_ID"
 
-            aws ssm send-command \
+            COMMAND_ID=$(aws ssm send-command \
               --instance-ids "$INSTANCE_ID" \
               --document-name "AWS-RunShellScript" \
               --parameters 'commands=[
                 "cd /opt/todo-app",
                 "sudo chown -R ec2-user:ec2-user /opt/todo-app",
-                "if [ ! -d .git ]; then git clone https://github.com/hoanganh-p/todo-app-aws-ec2.git .; else git pull origin main; fi",
-                "printf \"%s\n\" \"'"${{ steps.get-secret.outputs.db_password }}"'\" > /tmp/db_password.txt",
-                "printf \"%s\n\" \"'"${{ steps.get-rds.outputs.rds_endpoint }}"'\" > /tmp/db_host.txt",
+                "if [ ! -d .git ]; then git clone https://github.com/hoanganh-p/aws-3-tier-ha-infrastructure.git .; else git pull origin main; fi",
+                "/opt/todo-app/fetch-secrets.sh",
                 "export DB_USER=todo_user",
                 "export DB_NAME=todo_app_aws_ec2_db",
                 "export DB_PASSWORD=$(cat /tmp/db_password.txt)",
                 "export DB_HOST=$(cat /tmp/db_host.txt)",
                 "export DB_PORT=5432",
                 "export ECR_REPOSITORY='"${{ vars.ECR_REPOSITORY }}"'",
+                "export BACKEND_IMAGE_TAG=${{ github.event.workflow_run.head_sha || github.sha }}",
                 "docker compose -f docker-compose.prod.yml pull",
                 "docker compose -f docker-compose.prod.yml up -d --remove-orphans",
                 "sleep 15",
@@ -153,11 +139,32 @@ jobs:
                 "curl -f http://localhost:8080/health || exit 1",
                 "curl -f http://localhost:8080/api/tasks || exit 1"
               ]' \
-              --region ${{ env.AWS_REGION }}
-          done
+              --region ${{ env.AWS_REGION }} \
+              --query "Command.CommandId" \
+              --output text)
 
-          # Wait for all commands to complete
-          sleep 30
+            aws ssm wait command-executed \
+              --command-id "$COMMAND_ID" \
+              --instance-id "$INSTANCE_ID" \
+              --region ${{ env.AWS_REGION }}
+
+            STATUS=$(aws ssm get-command-invocation \
+              --command-id "$COMMAND_ID" \
+              --instance-id "$INSTANCE_ID" \
+              --region ${{ env.AWS_REGION }} \
+              --query "Status" \
+              --output text)
+
+            if [ "$STATUS" != "Success" ]; then
+              aws ssm get-command-invocation \
+                --command-id "$COMMAND_ID" \
+                --instance-id "$INSTANCE_ID" \
+                --region ${{ env.AWS_REGION }} \
+                --query "StandardError.Content" \
+                --output text
+              exit 1
+            fi
+          done
 
       - name: Post-deployment verification
         run: |

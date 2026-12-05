@@ -13,7 +13,7 @@ import (
 
 var DB *gorm.DB
 
-// Hàm retry kết nối DB
+// Retry database connection
 func connectWithRetry(dsn string) (*gorm.DB, error) {
 	var db *gorm.DB
 	var err error
@@ -24,7 +24,7 @@ func connectWithRetry(dsn string) (*gorm.DB, error) {
 			sqlDB, err2 := db.DB()
 			if err2 == nil {
 				if err = sqlDB.Ping(); err == nil {
-					log.Println("Kết nối Database thành công")
+					log.Println("Database connection successful")
 					return db, nil
 				}
 			} else {
@@ -32,17 +32,17 @@ func connectWithRetry(dsn string) (*gorm.DB, error) {
 			}
 		}
 
-		log.Printf("Chưa thể kết nối DB, retry %d/10...\n", i+1)
+		log.Printf("Database connection failed, retry %d/10...\n", i+1)
 		time.Sleep(5 * time.Second)
 	}
 
 	return nil, err
 }
 
-// Hàm chính để connect DB
+// Connect to the database
 func ConnectDB() {
 	dsn := fmt.Sprintf(
-		"host=%s user=%s password=%s dbname=%s port=%s sslmode=disable",
+		"host=%s user=%s password=%s dbname=%s port=%s sslmode=require",
 		os.Getenv("DB_HOST"),
 		os.Getenv("DB_USER"),
 		os.Getenv("DB_PASSWORD"),
@@ -52,21 +52,21 @@ func ConnectDB() {
 
 	db, err := connectWithRetry(dsn)
 	if err != nil {
-		log.Fatal("LỖI: Không thể kết nối Database:", err)
+		log.Fatal("ERROR: Unable to connect to the database:", err)
 	}
 
-	// Lấy sql.DB để config pool
+	// Get sql.DB to configure the connection pool
 	sqlDB, err := db.DB()
 	if err != nil {
-		log.Fatal("Lỗi khi lấy sql.DB:", err)
+		log.Fatal("Error getting sql.DB:", err)
 	}
 
-	// Cấu hình connection pool (khuyến nghị)
+	// Configure the connection pool
 	sqlDB.SetMaxOpenConns(10)
 	sqlDB.SetMaxIdleConns(5)
 	sqlDB.SetConnMaxLifetime(time.Hour)
 
-	// Auto migrate có check lỗi
+	// Run migrations and handle errors
 	if err := db.AutoMigrate(&models.Task{}, &models.User{}); err != nil {
 		log.Fatal("Migration failed:", err)
 	}

@@ -3,7 +3,7 @@
 # Database is on RDS - fetch endpoint from SSM Parameter Store
 services:
   backend:
-    image: public.ecr.aws/${ECR_REPOSITORY:-hoanganh-p}/todo-app-backend:latest
+    image: public.ecr.aws/${ECR_REPOSITORY:-hoanganh-p}/todo-app-backend:${BACKEND_IMAGE_TAG:?BACKEND_IMAGE_TAG is required}
     container_name: todo-app-aws-ec2-backend
     restart: unless-stopped
     environment:

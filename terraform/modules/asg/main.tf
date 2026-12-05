@@ -32,6 +32,12 @@ resource "aws_launch_template" "asg" {
     name = var.instance_profile_name
   }
 
+  metadata_options {
+    http_endpoint               = "enabled"
+    http_tokens                 = "required"
+    http_put_response_hop_limit = 1
+  }
+
   user_data = base64encode(templatefile("${path.module}/user_data.sh.tftpl", {
     ecr_repository_id = var.ecr_repository_id
     db_password_param = "/todo-app/db/password"
@@ -65,7 +71,7 @@ resource "aws_launch_template" "asg" {
 
 # Auto Scaling Group
 resource "aws_autoscaling_group" "main" {
-  name                = "${var.name_prefix}-asg"
+  name = "${var.name_prefix}-asg"
   launch_template {
     id      = aws_launch_template.asg.id
     version = "$Latest"
@@ -102,15 +108,26 @@ resource "aws_autoscaling_group" "main" {
   lifecycle {
     ignore_changes = [desired_capacity]
   }
+
+  instance_refresh {
+    strategy = "Rolling"
+
+    preferences {
+      min_healthy_percentage = 50
+      instance_warmup        = 300
+    }
+
+    triggers = ["tag"]
+  }
 }
 
 # Lifecycle hook for graceful shutdown (separate resource)
 resource "aws_autoscaling_lifecycle_hook" "termination" {
-  name                    = "${var.name_prefix}-termination-hook"
-  autoscaling_group_name  = aws_autoscaling_group.main.name
-  lifecycle_transition    = "autoscaling:EC2_INSTANCE_TERMINATING"
-  heartbeat_timeout       = 300
-  default_result          = "CONTINUE"
+  name                   = "${var.name_prefix}-termination-hook"
+  autoscaling_group_name = aws_autoscaling_group.main.name
+  lifecycle_transition   = "autoscaling:EC2_INSTANCE_TERMINATING"
+  heartbeat_timeout      = 300
+  default_result         = "CONTINUE"
 }
 
 # ASG Attachment to Target Group (explicit, though target_group_arns handles it)
@@ -118,6 +135,23 @@ resource "aws_autoscaling_attachment" "asg_tg" {
   autoscaling_group_name = aws_autoscaling_group.main.name
   lb_target_group_arn    = var.target_group_arn
 }
+
+resource "aws_autoscaling_policy" "cpu_target_tracking" {
+  name                   = "${var.name_prefix}-cpu-target-tracking"
+  autoscaling_group_name = aws_autoscaling_group.main.name
+  policy_type            = "TargetTrackingScaling"
+
+  target_tracking_configuration {
+    predefined_metric_specification {
+      predefined_metric_type = "ASGAverageCPUUtilization"
+    }
+
+    target_value     = 70
+    disable_scale_in = false
+  }
+}
+
+
 
 # ─── Outputs ──────────────────────────────────────────────────────────────────────────
 output "asg_name" {

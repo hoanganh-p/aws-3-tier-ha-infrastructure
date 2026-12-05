@@ -65,7 +65,7 @@ resource "aws_db_instance" "main" {
 resource "random_password" "db_password" {
   count   = var.db_password == "" ? 1 : 0
   length  = 32
-  special = true
+  special = false
 }
 
 # Store RDS endpoint in SSM Parameter Store

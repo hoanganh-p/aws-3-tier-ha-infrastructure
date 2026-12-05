@@ -266,7 +266,7 @@ cd /opt/todo-app
 
 # Clone repo on first deploy
 if [ ! -d .git ]; then
-    git clone https://github.com/hoanganh-p/todo-app-aws-ec2.git .
+    git clone https://github.com/hoanganh-p/aws-3-tier-ha-infrastructure.git .
 else
     git fetch origin
     git reset --hard origin/main
@@ -283,6 +283,7 @@ export DB_PASSWORD=$(cat /tmp/db_password.txt)
 export DB_HOST=$(cat /tmp/db_host.txt)
 export DB_PORT=$(cat /tmp/db_port.txt)
 export ECR_REPOSITORY=${ECR_REPOSITORY}
+export BACKEND_IMAGE_TAG=${IMAGE_TAG}
 
 # Pull new images
 docker compose -f docker-compose.prod.yml pull

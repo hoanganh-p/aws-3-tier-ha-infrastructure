@@ -45,11 +45,11 @@ resource "aws_security_group" "instance" {
 
   # HTTP from ALB (port 8080 for backend)
   ingress {
-    description       = "HTTP from ALB (port 8080 for backend)"
-    from_port         = 8080
-    to_port           = 8080
-    protocol          = "tcp"
-    security_groups   = [aws_security_group.alb.id]
+    description     = "HTTP from ALB (port 8080 for backend)"
+    from_port       = 8080
+    to_port         = 8080
+    protocol        = "tcp"
+    security_groups = [aws_security_group.alb.id]
   }
 
   # SSH access (for debugging)
@@ -119,8 +119,10 @@ resource "aws_lb_target_group" "backend" {
   })
 }
 
-# HTTP Listener (redirect to HTTPS if cert provided, else pass through)
+# HTTP Listener (redirect to HTTPS if cert provided)
 resource "aws_lb_listener" "http" {
+  count = var.alb_certificate_arn != "" ? 1 : 0
+
   load_balancer_arn = aws_lb.main.arn
   port              = 80
   protocol          = "HTTP"

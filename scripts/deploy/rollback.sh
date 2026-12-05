@@ -134,6 +134,7 @@ export DB_PASSWORD=$(cat /tmp/db_password.txt)
 export DB_HOST=$(cat /tmp/db_host.txt)
 export DB_PORT=$(cat /tmp/db_port.txt)
 export ECR_REPOSITORY=${ECR_REPOSITORY}
+export BACKEND_IMAGE_TAG=${PREVIOUS_TAG}
 
 docker compose -f docker-compose.prod.yml pull
 docker compose -f docker-compose.prod.yml up -d --remove-orphans --force-recreate

@@ -28,6 +28,7 @@ env:
 jobs:
   destroy:
     name: Destroy Terraform Infrastructure
+    environment: ${{ github.event.inputs.environment || 'production' }}
     if: github.event.inputs.confirm == 'DESTROY'
     runs-on: ubuntu-latest
     steps:
@@ -58,7 +59,7 @@ jobs:
 
       - name: Terraform Init
         working-directory: ./terraform
-        run: terraform init -upgrade
+        run: terraform init -upgrade -reconfigure -backend-config=backend.hcl.example
 
       - name: Terraform Plan (Destroy)
         working-directory: ./terraform

@@ -11,7 +11,7 @@ locals {
     Project     = "TodoApp"
     Environment = var.environment
     ManagedBy   = "Terraform"
-    Repository  = "github.com/hoanganh-p/todo-app-aws-ec2"
+    Repository  = "github.com/hoanganh-p/aws-3-tier-ha-infrastructure"
   }
 }
 
@@ -43,14 +43,21 @@ module "alb" {
   alb_certificate_arn       = var.alb_certificate_arn
 }
 
+module "waf" {
+  source = "./modules/waf"
+
+  name_prefix = local.name_prefix
+  common_tags = local.common_tags
+}
+
 # ─── Module: Security ─────────────────────────────────────────────────────────────
 module "security" {
   source = "./modules/security"
 
-  name_prefix                   = local.name_prefix
-  common_tags                   = local.common_tags
-  vpc_id                        = module.vpc.vpc_id
-  instance_security_group_id    = module.alb.instance_security_group_id
+  name_prefix                = local.name_prefix
+  common_tags                = local.common_tags
+  vpc_id                     = module.vpc.vpc_id
+  instance_security_group_id = module.alb.instance_security_group_id
 }
 
 # ─── Module: IAM ──────────────────────────────────────────────────────────────────
@@ -116,19 +123,27 @@ module "s3_cloudfront" {
   account_id             = data.aws_caller_identity.current.account_id
   cloudfront_price_class = var.cloudfront_price_class
   backend_origin_domain  = module.alb.alb_dns_name
+  domain_name            = var.domain_name
+  acm_certificate_arn    = var.acm_certificate_arn
+  hosted_zone_id         = var.hosted_zone_id
+  web_acl_id             = module.waf.web_acl_id
 }
 
 # ─── Module: Monitoring ───────────────────────────────────────────────────────────
 module "monitoring" {
   source = "./modules/monitoring"
 
-  name_prefix                = local.name_prefix
-  common_tags                = local.common_tags
-  aws_region                 = var.aws_region
-  # Use ASG name for CloudWatch metrics (ALB will handle instance-level)
-  instance_id                = module.asg.asg_name
+  name_prefix = local.name_prefix
+  common_tags = local.common_tags
+  aws_region  = var.aws_region
+  # Wildcard selects all EC2 instances for custom CloudWatch Agent metrics
+  instance_id                = "*"
   cloudfront_distribution_id = module.s3_cloudfront.cloudfront_distribution_id
   rds_instance_identifier    = "${local.name_prefix}-db"
+  alb_arn                    = module.alb.alb_arn
+  target_group_arn           = module.alb.target_group_arn
+  asg_name                   = module.asg.asg_name
+  alarm_email                = var.alarm_email
 }
 
 # ─── SSM Parameters (Secrets & Config) ────────────────────────────────────────────

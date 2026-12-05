@@ -11,7 +11,7 @@
         "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
       },
       "StringLike": {
-        "token.actions.githubusercontent.com:job_workflow_ref": "hoanganh-p/todo-app-aws-ec2/.github/workflows/*.yml@refs/heads/main"
+        "token.actions.githubusercontent.com:job_workflow_ref": "hoanganh-p/aws-3-tier-ha-infrastructure/.github/workflows/*.yml@refs/heads/main"
       }
     }
   }]

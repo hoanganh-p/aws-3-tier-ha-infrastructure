@@ -40,6 +40,45 @@ resource "aws_cloudfront_origin_access_control" "frontend" {
   signing_protocol                  = "sigv4"
 }
 
+resource "aws_cloudfront_response_headers_policy" "security_headers" {
+  name    = "${var.name_prefix}-SecurityHeaders"
+  comment = "Security response headers for the Todo application"
+
+  security_headers_config {
+    content_security_policy {
+      content_security_policy = "default-src 'self'; connect-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+      override                = true
+    }
+
+    content_type_options {
+      override = true
+    }
+
+    frame_options {
+      frame_option = "DENY"
+      override     = true
+    }
+
+    referrer_policy {
+      referrer_policy = "strict-origin-when-cross-origin"
+      override        = true
+    }
+
+    strict_transport_security {
+      access_control_max_age_sec = 31536000
+      include_subdomains         = true
+      preload                    = true
+      override                   = true
+    }
+
+    xss_protection {
+      mode_block = true
+      protection = true
+      override   = true
+    }
+  }
+}
+
 # S3 Bucket Policy for CloudFront OAC
 resource "aws_s3_bucket_policy" "frontend" {
   bucket = aws_s3_bucket.frontend.id
@@ -100,11 +139,12 @@ resource "aws_cloudfront_distribution" "frontend" {
       cookies { forward = "none" }
     }
 
-    viewer_protocol_policy = "redirect-to-https"
-    min_ttl                = 0
-    default_ttl            = 86400
-    max_ttl                = 31536000
-    compress               = true
+    viewer_protocol_policy     = "redirect-to-https"
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.security_headers.id
+    min_ttl                    = 0
+    default_ttl                = 86400
+    max_ttl                    = 31536000
+    compress                   = true
   }
 
   # Cache behavior for API: forward to backend
@@ -120,11 +160,12 @@ resource "aws_cloudfront_distribution" "frontend" {
       headers = ["*"]
     }
 
-    viewer_protocol_policy = "https-only"
-    min_ttl                = 0
-    default_ttl            = 0
-    max_ttl                = 0
-    compress               = true
+    viewer_protocol_policy     = "https-only"
+    response_headers_policy_id = aws_cloudfront_response_headers_policy.security_headers.id
+    min_ttl                    = 0
+    default_ttl                = 0
+    max_ttl                    = 0
+    compress                   = true
   }
 
   # SPA routing: fallback to index.html
@@ -144,12 +185,6 @@ resource "aws_cloudfront_distribution" "frontend" {
 
   price_class = var.cloudfront_price_class
 
-  viewer_certificate {
-    cloudfront_default_certificate = true
-    minimum_protocol_version       = "TLSv1.2_2021"
-    ssl_support_method             = "sni-only"
-  }
-
   restrictions {
     geo_restriction {
       restriction_type = "none"
@@ -157,6 +192,53 @@ resource "aws_cloudfront_distribution" "frontend" {
   }
 
   tags = var.common_tags
+
+  web_acl_id = var.web_acl_id != "" ? var.web_acl_id : null
+
+  aliases = var.domain_name != "" ? [var.domain_name] : []
+
+  dynamic "viewer_certificate" {
+    for_each = var.acm_certificate_arn != "" ? [1] : []
+    content {
+      acm_certificate_arn      = var.acm_certificate_arn
+      ssl_support_method       = "sni-only"
+      minimum_protocol_version = "TLSv1.2_2021"
+    }
+  }
+
+  dynamic "viewer_certificate" {
+    for_each = var.acm_certificate_arn == "" ? [1] : []
+    content {
+      cloudfront_default_certificate = true
+      minimum_protocol_version       = "TLSv1.2_2021"
+    }
+  }
+}
+
+resource "aws_route53_record" "cloudfront" {
+  count   = var.domain_name != "" && var.hosted_zone_id != "" ? 1 : 0
+  zone_id = var.hosted_zone_id
+  name    = var.domain_name
+  type    = "A"
+
+  alias {
+    name                   = aws_cloudfront_distribution.frontend.domain_name
+    zone_id                = aws_cloudfront_distribution.frontend.hosted_zone_id
+    evaluate_target_health = false
+  }
+}
+
+resource "aws_route53_record" "cloudfront_ipv6" {
+  count   = var.domain_name != "" && var.hosted_zone_id != "" ? 1 : 0
+  zone_id = var.hosted_zone_id
+  name    = var.domain_name
+  type    = "AAAA"
+
+  alias {
+    name                   = aws_cloudfront_distribution.frontend.domain_name
+    zone_id                = aws_cloudfront_distribution.frontend.hosted_zone_id
+    evaluate_target_health = false
+  }
 }
 
 # ─── Outputs ──────────────────────────────────────────────────────────────────────────
@@ -182,7 +264,7 @@ output "cloudfront_distribution_domain" {
 
 output "cloudfront_distribution_url" {
   description = "CloudFront Distribution HTTPS URL"
-  value       = "https://${aws_cloudfront_distribution.frontend.domain_name}"
+  value       = var.domain_name != "" ? "https://${var.domain_name}" : "https://${aws_cloudfront_distribution.frontend.domain_name}"
 }
 
 output "cloudfront_distribution_arn" {

@@ -16,13 +16,60 @@ import (
 )
 
 func main() {
-	// Kết nối Database
+	// Connect to the database
 	database.ConnectDB()
 
 	router := gin.Default()
 	router.SetTrustedProxies(nil)
+	registerRoutes(router)
 
-	// Middleware CORS đơn giản để React gọi được API
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "8080"
+	}
+
+	// HTTP server with graceful shutdown
+	srv := &http.Server{
+		Addr:    ":" + port,
+		Handler: router,
+	}
+
+	// Run the server in a goroutine
+	go func() {
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatalf("ERROR: Unable to start the server: %v", err)
+		}
+	}()
+
+	log.Printf("Server started on port %s", port)
+
+	// Wait for SIGTERM/SIGINT
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGTERM, syscall.SIGINT)
+	<-quit
+	log.Println("Shutting down server...")
+
+	// Graceful shutdown with a 10-second timeout
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+
+	if err := srv.Shutdown(ctx); err != nil {
+		log.Fatal("Server forced to shutdown:", err)
+	}
+
+	// Close the database connection
+	if sqlDB, err := database.DB.DB(); err == nil {
+		sqlDB.Close()
+		log.Println("Database connection closed")
+	}
+
+	log.Println("Server exited gracefully")
+}
+
+func registerRoutes(router *gin.Engine) {
+	router.SetTrustedProxies(nil)
+
+	// Simple CORS middleware for the React application
 	router.Use(func(c *gin.Context) {
 		c.Writer.Header().Set("Access-Control-Allow-Origin", "*")
 		c.Writer.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
@@ -48,56 +95,20 @@ func main() {
 		c.JSON(200, gin.H{"status": "healthy"})
 	})
 
-	// Định nghĩa các Routes
+	// Define routes
 	router.GET("/", func(c *gin.Context) {
 		c.JSON(200, gin.H{
 			"message": "Backend ToDo API is running!",
 		})
 	})
-	router.GET("/tasks", handlers.GetTasks)
-	router.POST("/tasks", handlers.CreateTask)
-	router.PUT("/tasks/:id", handlers.UpdateTask)
-	router.DELETE("/tasks/:id", handlers.DeleteTask)
 
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
+	registerTaskRoutes := func(group *gin.RouterGroup) {
+		group.GET("/tasks", handlers.GetTasks)
+		group.POST("/tasks", handlers.CreateTask)
+		group.PUT("/tasks/:id", handlers.UpdateTask)
+		group.DELETE("/tasks/:id", handlers.DeleteTask)
 	}
 
-	// HTTP server với graceful shutdown
-	srv := &http.Server{
-		Addr:    ":" + port,
-		Handler: router,
-	}
-
-	// Chạy server trong goroutine
-	go func() {
-		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			log.Fatalf("LỖI: Không thể khởi chạy server: %v", err)
-		}
-	}()
-
-	log.Printf("Server started on port %s", port)
-
-	// Chờ signal SIGTERM/SIGINT
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, syscall.SIGTERM, syscall.SIGINT)
-	<-quit
-	log.Println("Shutting down server...")
-
-	// Graceful shutdown với timeout 10s
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	if err := srv.Shutdown(ctx); err != nil {
-		log.Fatal("Server forced to shutdown:", err)
-	}
-
-	// Đóng DB connection
-	if sqlDB, err := database.DB.DB(); err == nil {
-		sqlDB.Close()
-		log.Println("Database connection closed")
-	}
-
-	log.Println("Server exited gracefully")
+	registerTaskRoutes(router.Group(""))
+	registerTaskRoutes(router.Group("/api"))
 }

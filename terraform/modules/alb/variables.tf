@@ -28,7 +28,7 @@ variable "cloudfront_prefix_list_id" {
 variable "ssh_cidr" {
   description = "CIDR block allowed for SSH access"
   type        = string
-  default     = "0.0.0.0/0"
+  default     = "10.0.0.0/16"
 }
 
 variable "alb_deletion_protection" {

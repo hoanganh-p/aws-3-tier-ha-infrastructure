@@ -58,7 +58,7 @@ variable "key_pair_name" {
 variable "ssh_cidr" {
   description = "CIDR block allowed for SSH access"
   type        = string
-  default     = "0.0.0.0/0"
+  default     = "10.0.0.0/16"
 }
 
 variable "volume_size" {
@@ -149,6 +149,24 @@ variable "cloudfront_price_class" {
 
 variable "domain_name" {
   description = "Custom domain name for CloudFront (optional)"
+  type        = string
+  default     = ""
+}
+
+variable "acm_certificate_arn" {
+  description = "ACM certificate ARN in us-east-1 for the custom CloudFront domain"
+  type        = string
+  default     = ""
+}
+
+variable "hosted_zone_id" {
+  description = "Route53 hosted zone ID for the custom domain"
+  type        = string
+  default     = ""
+}
+
+variable "alarm_email" {
+  description = "Optional email address for SNS alarm notifications"
   type        = string
   default     = ""
 }

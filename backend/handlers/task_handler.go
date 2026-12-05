@@ -12,7 +12,7 @@ import (
 func GetTasks(c *gin.Context) {
 	tasks := make([]models.Task, 0)
 	if err := database.DB.Find(&tasks).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Không thể tải danh sách task"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Unable to load tasks"})
 		return
 	}
 	c.JSON(http.StatusOK, tasks)
@@ -26,12 +26,12 @@ func CreateTask(c *gin.Context) {
 	}
 
 	if task.Title == "" {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "Tiêu đề không được để trống"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Title cannot be empty"})
 		return
 	}
 
 	if err := database.DB.Create(&task).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Không thể tạo task"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Unable to create task"})
 		return
 	}
 	c.JSON(http.StatusCreated, task)
@@ -40,13 +40,13 @@ func CreateTask(c *gin.Context) {
 func UpdateTask(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil || id == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "ID không hợp lệ"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid ID"})
 		return
 	}
 
 	var task models.Task
 	if err := database.DB.First(&task, id).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Không tìm thấy task"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "Task not found"})
 		return
 	}
 
@@ -63,12 +63,12 @@ func UpdateTask(c *gin.Context) {
 	}
 
 	if err := database.DB.Model(&task).Updates(updates).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Không thể cập nhật task"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Unable to update task"})
 		return
 	}
 
 	if err := database.DB.First(&task, id).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Không thể load task sau khi cập nhật"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Unable to reload task after update"})
 		return
 	}
 
@@ -78,19 +78,19 @@ func UpdateTask(c *gin.Context) {
 func DeleteTask(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil || id == 0 {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "ID không hợp lệ"})
+		c.JSON(http.StatusBadRequest, gin.H{"error": "Invalid ID"})
 		return
 	}
 
 	var task models.Task
 	if err := database.DB.First(&task, id).Error; err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "Không tìm thấy task"})
+		c.JSON(http.StatusNotFound, gin.H{"error": "Task not found"})
 		return
 	}
 
 	if err := database.DB.Delete(&task).Error; err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "Không thể xóa task"})
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "Unable to delete task"})
 		return
 	}
-	c.JSON(http.StatusOK, gin.H{"message": "Đã xóa thành công"})
+	c.JSON(http.StatusOK, gin.H{"message": "Deleted successfully"})
 }

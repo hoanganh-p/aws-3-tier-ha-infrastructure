@@ -19,7 +19,7 @@ function App() {
       setError(null);
     } catch (err) {
       console.error("Error fetching tasks:", err);
-      setError("Lỗi kết nối server: Không thể tải danh sách công việc.");
+      setError("Server connection error: Unable to load tasks.");
     } finally {
       setLoading(false);
     }
@@ -35,7 +35,7 @@ function App() {
       fetchTasks();
     } catch (err) {
       console.error("Error adding task:", err);
-      setError("Không thể thêm task. Vui lòng kiểm tra kết nối server.");
+      setError("Unable to add task. Please check the server connection.");
     }
   };
 
@@ -46,7 +46,7 @@ function App() {
       setError(null);
     } catch (err) {
       console.error("Error updating task:", err);
-      setError("Không thể cập nhật trạng thái công việc.");
+      setError("Unable to update task status.");
     }
   };
 
@@ -57,7 +57,7 @@ function App() {
       fetchTasks();
     } catch (err) {
       console.error("Error deleting task:", err);
-      setError("Không thể xóa công việc.");
+      setError("Unable to delete task.");
     }
   };
 
