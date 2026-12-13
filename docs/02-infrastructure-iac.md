@@ -12,7 +12,7 @@ files.
 | AWS provider | HashiCorp AWS provider |
 | Remote state | Encrypted, versioned S3 bucket |
 | State locking | DynamoDB table |
-| Environments | Development and production |
+| Environments | Production (local dev via Docker Compose) |
 | Application image | ECR Public; set `ecr_repository_id` when planning/applying |
 
 ## Repository layout
@@ -24,7 +24,6 @@ terraform/
 ├── providers.tf            # Provider configuration and common tags
 ├── versions.tf             # Terraform/provider versions and backend
 ├── environments/
-│   ├── dev.tfvars
 │   └── prod.tfvars
 └── modules/
     ├── alb/
@@ -87,34 +86,31 @@ alias used in the backend image URL, not the AWS account ID.
 ```bash
 cd terraform
 
-# Development
+# Production
 terraform plan \
-  -var-file=environments/dev.tfvars \
+  -var-file=environments/prod.tfvars \
   -var="ecr_repository_id=<ECR-Public-alias>"
 terraform apply \
-  -var-file=environments/dev.tfvars \
+  -var-file=environments/prod.tfvars \
   -var="ecr_repository_id=<ECR-Public-alias>"
-
-# For production, replace dev.tfvars with prod.tfvars in both commands.
 ```
 
 Before applying, review the plan for unexpected resource replacement or
 deletion. Use `terraform output` to inspect provisioned endpoints and resource
 names.
 
-## Environment differences
+## Production settings
 
-| Setting | Development | Production |
-|---|---:|---:|
-| NAT Gateways | 1 | 2 |
-| ASG desired capacity | 1 | 2 |
-| ASG min/max capacity | 1 / 2 | 2 / 4 |
-| RDS Multi-AZ | No | Yes |
-| Backup retention | 1 day | 30 days |
-| RDS/ALB deletion protection | Disabled | Enabled |
+| Setting | Value |
+|---|---|
+| NAT Gateways | 2 (one per AZ) |
+| ASG desired capacity | 2 |
+| ASG min/max capacity | 2 / 4 |
+| RDS Multi-AZ | Yes |
+| Backup retention | 30 days |
+| RDS/ALB deletion protection | Enabled |
 
-The environment files are starting configurations. Review instance sizes,
-availability zones and account quotas before deploying.
+Review instance sizes, availability zones and account quotas before deploying.
 
 ## Optional custom domain and HTTPS
 

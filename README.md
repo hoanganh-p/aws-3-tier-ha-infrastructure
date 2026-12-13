@@ -4,7 +4,7 @@ A full-stack Todo application deployed on AWS with Terraform, Docker and GitHub 
 
 ## Architecture
 
-![System context diagram of the AWS 3-tier application](docs/images/system-context.png)
+![Architecture overview of the AWS 3-tier application](docs/images/architecture-overview.png)
 
 - React frontend hosted in S3 and delivered through CloudFront.
 - Go/Gin REST API running in Docker on EC2 instances.
@@ -25,7 +25,7 @@ Browser -> CloudFront -> S3 (React)
 
 ```bash
 cp .env.example .env
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+docker compose up --build
 ```
 
 - Frontend: `http://localhost:3000`
@@ -38,11 +38,11 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
 make bootstrap-state
 cd terraform
 terraform init -reconfigure -backend-config=backend.hcl
-terraform plan -var-file=environments/dev.tfvars -var="ecr_repository_id=<ECR-Public-alias>"
-terraform apply -var-file=environments/dev.tfvars -var="ecr_repository_id=<ECR-Public-alias>"
+terraform plan -var-file=environments/prod.tfvars -var="ecr_repository_id=<ECR-Public-alias>"
+terraform apply -var-file=environments/prod.tfvars -var="ecr_repository_id=<ECR-Public-alias>"
 ```
 
-Use `environments/prod.tfvars` for the production configuration.
+Use `environments/prod.tfvars` for the production configuration. For development, create a `dev.tfvars` with appropriate settings (e.g., `nat_gateways=0`, `db_multi_az=false`).
 `make bootstrap-state` creates `terraform/backend.hcl`; it is local-only and ignored by Git.
 
 ## CI/CD
@@ -75,4 +75,5 @@ make health-check ENV=production
 - [Security and secrets](docs/03-security-secrets.md)
 - [CI/CD pipeline](docs/04-cicd-pipeline.md)
 - [Operations and monitoring](docs/05-operations-monitoring.md)
+- [GitHub Actions Setup](docs/06-github-actions-setup.md)
 - [Documentation index](docs/README.md)

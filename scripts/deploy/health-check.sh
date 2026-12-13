@@ -22,7 +22,7 @@ for arg in "$@"; do
 Usage: $0 [environment] [options]
 
 Arguments:
-  environment    Environment to check (production, development) [default: production]
+  environment    Environment to check (production) [default: production]
 
 Options:
   --verbose, -v  Verbose output

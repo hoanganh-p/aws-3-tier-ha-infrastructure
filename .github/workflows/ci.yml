@@ -2,7 +2,7 @@ name: CI - Build & Test
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
     branches: [main]
 
@@ -255,7 +255,8 @@ jobs:
         uses: docker/build-push-action@v5
         with:
           context: ./backend
-          file: ./backend/Dockerfile.prod
+          file: ./backend/Dockerfile
+          target: prod
           push: true
           platforms: linux/arm64
           tags: |

@@ -32,8 +32,8 @@ resource "aws_subnet" "public" {
   })
 }
 
-# Private Subnets
-resource "aws_subnet" "private" {
+# Private App Subnets (for EC2/ASG)
+resource "aws_subnet" "private_app" {
   count                   = length(var.private_subnet_cidrs)
   vpc_id                  = aws_vpc.main.id
   cidr_block              = var.private_subnet_cidrs[count.index]
@@ -41,8 +41,22 @@ resource "aws_subnet" "private" {
   map_public_ip_on_launch = false
 
   tags = merge(var.common_tags, {
-    Name = "${var.name_prefix}/PrivateSubnet${count.index + 1}"
-    Type = "Private"
+    Name = "${var.name_prefix}/PrivateAppSubnet${count.index + 1}"
+    Type = "PrivateApp"
+  })
+}
+
+# Private DB Subnets (for RDS) - no NAT route, fully isolated
+resource "aws_subnet" "private_db" {
+  count                   = length(var.db_subnet_cidrs)
+  vpc_id                  = aws_vpc.main.id
+  cidr_block              = var.db_subnet_cidrs[count.index]
+  availability_zone       = var.availability_zones[count.index]
+  map_public_ip_on_launch = false
+
+  tags = merge(var.common_tags, {
+    Name = "${var.name_prefix}/PrivateDBSubnet${count.index + 1}"
+    Type = "PrivateDB"
   })
 }
 
@@ -89,28 +103,30 @@ resource "aws_route_table_association" "public" {
   route_table_id = aws_route_table.public.id
 }
 
-# Private Route Tables (route each AZ through a NAT Gateway)
-resource "aws_route_table" "private" {
+# Private App Route Tables (route each AZ through a NAT Gateway)
+resource "aws_route_table" "private_app" {
   count  = var.nat_gateways > 0 ? length(var.private_subnet_cidrs) : 0
   vpc_id = aws_vpc.main.id
 
   tags = merge(var.common_tags, {
-    Name = "${var.name_prefix}/PrivateRT-${count.index + 1}"
+    Name = "${var.name_prefix}/PrivateAppRT-${count.index + 1}"
   })
 }
 
-resource "aws_route" "private_nat" {
+resource "aws_route" "private_app_nat" {
   count                  = var.nat_gateways > 0 ? length(var.private_subnet_cidrs) : 0
-  route_table_id         = aws_route_table.private[count.index].id
+  route_table_id         = aws_route_table.private_app[count.index].id
   destination_cidr_block = "0.0.0.0/0"
   nat_gateway_id         = aws_nat_gateway.main[min(count.index, var.nat_gateways - 1)].id
 }
 
-resource "aws_route_table_association" "private" {
+resource "aws_route_table_association" "private_app" {
   count          = var.nat_gateways > 0 ? length(var.private_subnet_cidrs) : 0
-  subnet_id      = aws_subnet.private[count.index].id
-  route_table_id = aws_route_table.private[count.index].id
+  subnet_id      = aws_subnet.private_app[count.index].id
+  route_table_id = aws_route_table.private_app[count.index].id
 }
+
+# Private DB Subnets have NO route table (fully isolated, no NAT, no IGW)
 
 # ─── Outputs ──────────────────────────────────────────────────────────────────────────
 output "vpc_id" {
@@ -128,9 +144,20 @@ output "public_subnet_ids" {
   value       = aws_subnet.public[*].id
 }
 
+output "private_app_subnet_ids" {
+  description = "Private App Subnet IDs (for EC2/ASG)"
+  value       = aws_subnet.private_app[*].id
+}
+
+output "private_db_subnet_ids" {
+  description = "Private DB Subnet IDs (for RDS)"
+  value       = aws_subnet.private_db[*].id
+}
+
+# Deprecated: use private_app_subnet_ids or private_db_subnet_ids
 output "private_subnet_ids" {
-  description = "Private Subnet IDs"
-  value       = aws_subnet.private[*].id
+  description = "Private Subnet IDs (legacy - maps to private_app_subnet_ids)"
+  value       = aws_subnet.private_app[*].id
 }
 
 output "availability_zones" {

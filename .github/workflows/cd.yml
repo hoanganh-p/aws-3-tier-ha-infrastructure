@@ -11,11 +11,11 @@ on:
       environment:
         description: 'Environment to deploy'
         required: true
-        default: 'production'
+        default: 'prod'
         type: choice
         options:
-          - production
-          - development
+          - prod
+          - dev
 
 permissions:
   id-token: write
@@ -29,7 +29,7 @@ env:
 jobs:
   deploy-infrastructure:
     name: Deploy Infrastructure (Terraform)
-    environment: ${{ github.event.inputs.environment || 'production' }}
+    environment: ${{ github.event.inputs.environment || 'prod' }}
     if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     outputs:
@@ -68,7 +68,7 @@ jobs:
         working-directory: ./terraform
         run: |
           terraform plan \
-            -var-file=environments/${{ github.event.inputs.environment || 'production' }}.tfvars \
+            -var-file=environments/${{ github.event.inputs.environment || 'prod' }}.tfvars \
             -var="key_pair_name=${{ vars.KEY_PAIR_NAME }}" \
             -var="ecr_repository_id=${{ vars.ECR_REPOSITORY }}"
 
@@ -76,7 +76,7 @@ jobs:
         working-directory: ./terraform
         run: |
           terraform apply \
-            -var-file=environments/${{ github.event.inputs.environment || 'production' }}.tfvars \
+            -var-file=environments/${{ github.event.inputs.environment || 'prod' }}.tfvars \
             -var="key_pair_name=${{ vars.KEY_PAIR_NAME }}" \
             -var="ecr_repository_id=${{ vars.ECR_REPOSITORY }}" \
             -auto-approve
@@ -93,7 +93,7 @@ jobs:
 
   deploy-application:
     name: Deploy Application to ASG (Backend)
-    environment: ${{ github.event.inputs.environment || 'production' }}
+    environment: ${{ github.event.inputs.environment || 'prod' }}
     needs: deploy-infrastructure
     if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
@@ -140,10 +140,10 @@ jobs:
                 "export DB_PORT=5432",
                 "export ECR_REPOSITORY='"${{ vars.ECR_REPOSITORY }}"'",
                 "export BACKEND_IMAGE_TAG=${{ github.event.workflow_run.head_sha || github.sha }}",
-                "docker compose -f docker-compose.yml -f docker-compose.prod.yml pull",
-                "docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --remove-orphans",
+                "docker compose -f compose.yml -f compose.prod.yml pull",
+                "docker compose -f compose.yml -f compose.prod.yml up -d --remove-orphans",
                 "sleep 15",
-                "docker compose -f docker-compose.yml -f docker-compose.prod.yml ps",
+                "docker compose -f compose.yml -f compose.prod.yml ps",
                 "curl -f http://localhost:8080/health || exit 1",
                 "curl -f http://localhost:8080/api/tasks || exit 1"
               ]' \

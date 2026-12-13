@@ -35,7 +35,7 @@ for arg in "$@"; do
 Usage: $0 [environment] [image_tag] [options]
 
 Arguments:
-  environment    Deployment environment (production, development) [default: production]
+  environment    Deployment environment (production) [default: production]
   image_tag      Docker image tag to deploy [default: latest]
 
 Options:
@@ -51,7 +51,6 @@ Environment Variables:
 
 Examples:
   $0 production v1.2.3
-  $0 development latest --dry-run
   ECR_REPOSITORY=abc123 $0 production sha-abc123
 EOF
             exit 0
@@ -318,16 +317,16 @@ export ECR_REPOSITORY=__ECR_REPOSITORY__
 export BACKEND_IMAGE_TAG=__IMAGE_TAG__
 
 # Pull new images
-docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
+docker compose -f compose.yml -f compose.prod.yml pull
 
 # Deploy with zero-downtime (recreate containers)
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --remove-orphans --force-recreate
+docker compose -f compose.yml -f compose.prod.yml up -d --remove-orphans --force-recreate
 
 # Wait for health checks
 sleep 10
 
 # Verify deployment
-docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
+docker compose -f compose.yml -f compose.prod.yml ps
 
 # Health checks - backend on port 8080
 curl -f http://localhost:8080/health || exit 1
@@ -396,7 +395,7 @@ post_deploy_health_check() {
     fi
 
     # Verify container status on all instances via SSM
-    local check_script="cd /opt/todo-app && docker compose -f docker-compose.yml -f docker-compose.prod.yml ps --format json"
+    local check_script="cd /opt/todo-app && docker compose -f compose.yml -f compose.prod.yml ps --format json"
     local check_output=$(aws_retry ssm send-command \
         --instance-ids "${INSTANCE_IDS[@]}" \
         --document-name "AWS-RunShellScript" \

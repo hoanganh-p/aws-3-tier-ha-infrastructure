@@ -3,7 +3,7 @@
   "Statement": [{
     "Effect": "Allow",
     "Principal": {
-      "Federated": "arn:aws:iam::262232992721:oidc-provider/token.actions.githubusercontent.com"
+      "Federated": "arn:aws:iam::${AWS_ACCOUNT_ID}:oidc-provider/token.actions.githubusercontent.com"
     },
     "Action": "sts:AssumeRoleWithWebIdentity",
     "Condition": {
@@ -11,7 +11,7 @@
         "token.actions.githubusercontent.com:aud": "sts.amazonaws.com"
       },
       "StringLike": {
-        "token.actions.githubusercontent.com:job_workflow_ref": "hoanganh-p/aws-3-tier-ha-infrastructure/.github/workflows/*.yml@refs/heads/main"
+        "token.actions.githubusercontent.com:job_workflow_ref": "${GITHUB_ORG}/${GITHUB_REPO}/.github/workflows/*.yml@refs/heads/main"
       }
     }
   }]

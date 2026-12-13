@@ -20,8 +20,14 @@ variable "public_subnet_cidrs" {
 }
 
 variable "private_subnet_cidrs" {
-  description = "Private subnet CIDR blocks"
+  description = "Private App subnet CIDR blocks (for EC2/ASG)"
   type        = list(string)
+}
+
+variable "db_subnet_cidrs" {
+  description = "Private DB subnet CIDR blocks (for RDS)"
+  type        = list(string)
+  default     = []
 }
 
 variable "availability_zones" {

@@ -44,7 +44,7 @@ The health checks validate:
 Log groups:
 
 - `/aws/ec2/<name-prefix>/user-data`
-- `/aws/ec2/<name-prefix>/docker-compose`
+- `/aws/ec2/<name-prefix>/docker-compose` (log group name)
 - `aws-waf-logs-<name-prefix>`
 
 Logs contain operational and security data. Apply encryption and IAM restrictions according to the security policy.
@@ -53,7 +53,7 @@ Logs contain operational and security data. Apply encryption and IAM restriction
 
 ```bash
 make fetch-logs LOG_GROUP=user-data
-make fetch-logs LOG_GROUP=docker-compose
+make fetch-logs LOG_GROUP=compose
 ```
 
 The scripts can retrieve logs from CloudWatch or collect command output through SSM.

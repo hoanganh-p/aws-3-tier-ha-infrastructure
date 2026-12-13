@@ -10,7 +10,7 @@ readonly TERRAFORM_DIR="$PROJECT_ROOT/terraform"
 readonly DEFAULT_REGION="us-east-1"
 
 ENVIRONMENT="${1:-production}"
-SERVICE="all"  # all, backend, user-data, docker-compose, rds
+SERVICE="all"  # all, backend, user-data, compose, rds
 HOURS=1
 FOLLOW=false
 
@@ -31,10 +31,10 @@ for arg in "$@"; do
 Usage: $0 [environment] [options]
 
 Arguments:
-  environment    Environment (production, development) [default: production]
+  environment    Environment (production) [default: production]
 
 Options:
-  --service SVC  Service to fetch logs for (all, backend, user-data, docker-compose, rds) [default: all]
+  --service SVC  Service to fetch logs for (all, backend, user-data, compose, rds) [default: all]
   --hours N      Hours of logs to fetch [default: 1]
   --follow, -f   Follow log stream (CloudWatch Logs only)
   --help, -h     Show this help
@@ -110,8 +110,8 @@ main() {
                     echo "[$dt] $message"
                 done
             ;;&
-        docker-compose|all)
-            log "Fetching docker-compose logs from CloudWatch..."
+        compose|all)
+            log "Fetching compose logs from CloudWatch..."
             aws logs filter-log-events \
                 --log-group-name "${log_group_prefix}/docker-compose" \
                 --start-time "$(date -d "-${HOURS} hours" +%s)000" \

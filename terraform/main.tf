@@ -24,6 +24,7 @@ module "vpc" {
   vpc_cidr             = var.vpc_cidr
   public_subnet_cidrs  = var.public_subnet_cidrs
   private_subnet_cidrs = var.private_subnet_cidrs
+  db_subnet_cidrs      = var.db_subnet_cidrs
   availability_zones   = var.availability_zones
   nat_gateways         = var.nat_gateways
 }
@@ -80,7 +81,7 @@ module "asg" {
   key_pair_name              = var.key_pair_name
   instance_security_group_id = module.alb.instance_security_group_id
   instance_profile_name      = module.iam.instance_profile_name
-  private_subnet_ids         = module.vpc.private_subnet_ids
+  private_subnet_ids         = module.vpc.private_app_subnet_ids
   target_group_arn           = module.alb.target_group_arn
   ecr_repository_id          = var.ecr_repository_id
   volume_size                = var.volume_size
@@ -97,7 +98,7 @@ module "rds" {
 
   name_prefix                = local.name_prefix
   common_tags                = local.common_tags
-  private_subnet_ids         = module.vpc.private_subnet_ids
+  private_subnet_ids         = module.vpc.private_db_subnet_ids
   rds_security_group_id      = module.security.rds_security_group_id
   rds_monitoring_role_arn    = module.iam.rds_monitoring_role_arn
   db_instance_class          = var.db_instance_class

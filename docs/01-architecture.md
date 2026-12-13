@@ -6,11 +6,17 @@
 
 ## System context
 
-![System context diagram showing request flow, AWS resources, and deployment pipeline](images/system-context.png)
+![System context diagram showing request flow, AWS resources, and deployment pipeline](images/architecture-overview.png)
 
 The diagram shows the configured architecture. Route 53 custom DNS and
 custom-domain certificates are optional; the application can use CloudFront's
 default domain and certificate.
+
+The System context diagram (updated 2026-12-12) now includes:
+
+- **NAT Gateway** — provides outbound internet access for private EC2 instances, required to pull images from ECR.
+- **SSM Parameter Store** — EC2 instances fetch the RDS password at startup via a dashed credential flow, keeping secrets out of images and environment variables.
+- **Frontend deploy arrow** — the delivery pipeline syncs React build artifacts to S3 and invalidates CloudFront, completing the full CI/CD picture.
 
 ## Architecture goals
 
@@ -53,13 +59,17 @@ GitHub Actions
 
 ## Network design
 
-- Two public subnets for the internet-facing ALB.
-- Two private subnets for EC2 and RDS.
-- Internet Gateway provides public subnet connectivity.
-- NAT Gateways provide outbound internet access for private instances.
-- The ALB security group accepts internet traffic through managed CloudFront prefixes.
-- The EC2 security group accepts backend traffic only from the ALB.
-- The RDS security group accepts PostgreSQL traffic only from EC2 instances.
+- **VPC** with DNS hostnames/support enabled.
+- **6 subnets across 2 AZs** (3 tiers × 2 AZs):
+  - **Public** (2): ALB, NAT Gateways — route table → Internet Gateway.
+  - **PrivateApp** (2): EC2/ASG — route table → NAT Gateway (per-AZ for HA).
+  - **PrivateDB** (2): RDS Multi-AZ — **no route table**, fully isolated (no NAT, no IGW).
+- **Internet Gateway** on public route table.
+- **NAT Gateways** (1 per AZ) on public subnets; each PrivateApp subnet routes 0.0.0.0/0 through its AZ's NAT.
+- **Security groups** (least privilege):
+  - ALB SG: inbound HTTPS from CloudFront managed prefix list; outbound to EC2 SG.
+  - EC2 SG: inbound from ALB SG only; outbound to RDS SG + SSM/CloudWatch.
+  - RDS SG: inbound PostgreSQL from EC2 SG only.
 
 ## High availability
 
@@ -70,16 +80,16 @@ GitHub Actions
 - RDS storage, EC2 root volumes and frontend objects use durable or encrypted storage.
 - ELB health checks remove unhealthy targets from traffic.
 
-## Development and production
+## Production environment settings
 
-| Setting | Development | Production |
-|---|---|---|
-| NAT Gateways | One | Two |
-| ASG capacity | 1 desired, 1-2 maximum | 2 desired, 2-4 maximum |
-| RDS | Single-AZ | Multi-AZ |
-| Backup retention | 1 day | 30 days |
-| Deletion protection | Disabled | Enabled |
-| CloudFront | Enabled | Enabled |
+| Setting | Value |
+|---|---|
+| NAT Gateways | Two (one per AZ) |
+| ASG capacity | 2 desired, 2-4 maximum |
+| RDS | Multi-AZ |
+| Backup retention | 30 days |
+| Deletion protection | Enabled |
+| CloudFront | Enabled |
 
 ## Limits
 

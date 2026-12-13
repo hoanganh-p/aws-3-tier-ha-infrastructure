@@ -21,7 +21,7 @@ for arg in "$@"; do
 Usage: $0 [environment] [previous_image_tag] [options]
 
 Arguments:
-  environment           Environment to rollback (production, development) [default: production]
+  environment           Environment to rollback (production) [default: production]
   previous_image_tag    Specific tag to rollback to (optional, uses SSM if not provided)
 
 Options:
@@ -160,11 +160,11 @@ export ECR_REPOSITORY="${CURRENT_IMAGE#public.ecr.aws/}"
 export ECR_REPOSITORY="${ECR_REPOSITORY%%/*}"
 export BACKEND_IMAGE_TAG=__ROLLBACK_TAG__
 
-docker compose -f docker-compose.yml -f docker-compose.prod.yml pull
-docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --remove-orphans --force-recreate
+docker compose -f compose.yml -f compose.prod.yml pull
+docker compose -f compose.yml -f compose.prod.yml up -d --remove-orphans --force-recreate
 
 sleep 10
-docker compose -f docker-compose.yml -f docker-compose.prod.yml ps
+docker compose -f compose.yml -f compose.prod.yml ps
 
 curl -f http://localhost:8080/health || exit 1
 curl -f http://localhost:8080/api/tasks || exit 1

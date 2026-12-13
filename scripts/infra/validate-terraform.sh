@@ -18,13 +18,13 @@ for arg in "$@"; do
         --fix) FIX=true ;;
         --plan) RUN_PLAN=true ;;
         --verbose|-v) VERBOSE=true ;;
-        production|development) ENVIRONMENT="$arg" ;;
+        production) ENVIRONMENT="$arg" ;;
         --help|-h)
             cat <<EOF
 Usage: $0 [options] [environment]
 
 Arguments:
-  environment    Environment to validate (production, development) [default: production]
+  environment    Environment to validate (production) [default: production]
 
 Options:
   --fix         Auto-fix formatting issues (terraform fmt)

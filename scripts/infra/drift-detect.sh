@@ -20,13 +20,13 @@ for arg in "$@"; do
         --auto-remediate) AUTO_REMEDIATE=true ;;
         --notify) SEND_NOTIFICATION=true ;;
         --verbose|-v) VERBOSE=true ;;
-        production|development) ENVIRONMENT="$arg" ;;
+        production) ENVIRONMENT="$arg" ;;
         --help|-h)
             cat <<EOF
 Usage: $0 [environment] [options]
 
 Arguments:
-  environment    Environment to check (production, development) [default: production]
+  environment    Environment to check (production) [default: production]
 
 Options:
   --auto-remediate  Automatically apply drift remediation (USE WITH CAUTION)

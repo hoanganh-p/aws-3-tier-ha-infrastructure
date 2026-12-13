@@ -1,12 +1,8 @@
 # CI/CD Pipeline
 
-## Deployment flow
-
-![Deployment flow from GitHub Actions to AWS](images/deployment-flow.png)
-
 ## CI workflow
 
-The CI workflow runs on pushes to `main` and `develop`, and on pull requests to `main`.
+The CI workflow runs on pushes to `main` and on pull requests to `main`. It builds, tests, and deploys the **production** environment to AWS.
 
 Stages:
 
@@ -79,7 +75,6 @@ Configure repository variables:
 - `AWS_ROLE_TO_ASSUME`
 - `TF_STATE_BUCKET`
 - `ECR_REPOSITORY`
-- `ECR_PUBLIC_REGISTRY_ID`
 - `KEY_PAIR_NAME`
 
 Configure an AWS deployment role trusted through GitHub OIDC. The trust policy must

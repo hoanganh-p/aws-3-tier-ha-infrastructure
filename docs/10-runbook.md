@@ -34,7 +34,7 @@ make check-health
 
 ```bash
 make fetch-logs LOG_GROUP=user-data
-make fetch-logs LOG_GROUP=docker-compose
+make fetch-logs LOG_GROUP=compose
 ```
 
 ## RDS unavailable

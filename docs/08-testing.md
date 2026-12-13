@@ -65,10 +65,10 @@ Do not use production credentials or production data in test environments.
 
 Before production:
 
-1. Deploy to development.
+1. Run integration tests locally with Docker Compose.
 2. Verify backend health.
 3. Verify task CRUD operations.
-4. Verify CloudFront frontend behavior.
+4. Verify CloudFront frontend behavior (after deploy).
 5. Verify ASG replacement behavior.
 6. Verify rollback to a previous image SHA.
 7. Verify alarms and SNS delivery.

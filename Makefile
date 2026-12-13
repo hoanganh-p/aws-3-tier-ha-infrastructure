@@ -2,7 +2,7 @@
 # Usage: make <target> [VAR=value]
 #
 # Common variables:
-#   ENV=production|staging     Deployment environment (default: production)
+#   ENV=production             Deployment environment (default: production)
 #   TAG=latest|v1.2.3|sha-abc  Docker image tag (default: latest)
 #   DRY_RUN=true|false         Simulate without changes (default: false)
 #   VERBOSE=true|false         Verbose output (default: false)
@@ -48,14 +48,12 @@ help: ## Show this help message
 	@grep -E '^(test|lint|ci-local):.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(CYAN)%-20s$(NC) %s\n", $$1, $$2}'
 	@echo ""
 	@echo "$(YELLOW)Variables:$(NC)"
-	@echo "  ENV=production|staging     Deployment environment"
+	@echo "  ENV=production             Deployment environment"
 	@echo "  TAG=latest|v1.2.3|sha-abc  Docker image tag"
 	@echo "  DRY_RUN=true|false         Simulate without changes"
 	@echo "  VERBOSE=true|false         Verbose output"
 
-# =============================================================================
 # DEPLOYMENT
-# =============================================================================
 
 deploy: ## Deploy application to environment (usage: make deploy ENV=production TAG=v1.2.3)
 	@echo "$(GREEN)Deploying to $(ENV) with tag $(TAG)$(NC)"
@@ -73,9 +71,7 @@ health-check: ## Run health checks (usage: make health-check ENV=production [pre
 %:
 	@:
 
-# =============================================================================
 # INFRASTRUCTURE
-# =============================================================================
 
 validate: ## Validate Terraform configuration (usage: make validate [--fix] [--plan])
 	@echo "$(GREEN)Validating Terraform$(NC)"
@@ -108,9 +104,7 @@ cost-estimate: ## Estimate monthly AWS costs (usage: make cost-estimate [--detai
 	@echo "$(GREEN)Estimating costs$(NC)"
 	$(INFRA_DIR)/cost-estimate.sh $(filter-out $@,$(MAKECMDGOALS))
 
-# =============================================================================
 # OPERATIONS
-# =============================================================================
 
 backup-db: ## Backup database to S3 (usage: make backup-db [--retention-days 30])
 	@echo "$(GREEN)Backing up database$(NC)"
@@ -124,9 +118,7 @@ cleanup-images: ## Clean up old ECR images (usage: make cleanup-images [--keep 1
 	@echo "$(GREEN)Cleaning up ECR images$(NC)"
 	$(OPS_DIR)/cleanup-old-images.sh $(filter-out $@,$(MAKECMDGOALS))
 
-# =============================================================================
 # MONITORING
-# =============================================================================
 
 check-health: ## Quick health check for monitoring (usage: make check-health [--json])
 	@echo "$(GREEN)Running quick health check$(NC)"
@@ -136,9 +128,7 @@ fetch-logs: ## Fetch CloudWatch logs (usage: make fetch-logs LOG_GROUP=user-data
 	@echo "$(GREEN)Fetching logs$(NC)"
 	$(MONITORING_DIR)/fetch-logs.sh $(LOG_GROUP) $(filter-out $@,$(MAKECMDGOALS))
 
-# =============================================================================
 # DEVELOPMENT
-# =============================================================================
 
 test: ## Run all tests (usage: make test)
 	@echo "$(GREEN)Running tests$(NC)"
@@ -154,9 +144,20 @@ lint: ## Lint all code (usage: make lint)
 ci-local: lint test validate ## Run full CI pipeline locally
 	@echo "$(GREEN)All CI checks passed! ✅$(NC)"
 
-# =============================================================================
+# Local development (docker compose)
+dev-up: ## Start local dev stack (docker compose)
+	docker compose up -d --build
+
+dev-down: ## Stop local dev stack
+	docker compose down
+
+dev-logs: ## Follow local dev logs
+	docker compose logs -f
+
+dev-ps: ## Show local dev containers
+	docker compose ps
+
 # UTILITY
-# =============================================================================
 
 # Terraform shortcuts
 tf-init: ## Initialize Terraform

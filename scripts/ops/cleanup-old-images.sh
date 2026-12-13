@@ -26,7 +26,7 @@ for arg in "$@"; do
 Usage: $0 [environment] [options]
 
 Arguments:
-  environment    Environment (production, development) [default: production]
+  environment    Environment (production) [default: production]
 
 Options:
   --keep N       Number of recent images to keep per repository [default: 10]

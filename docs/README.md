@@ -12,10 +12,14 @@ This directory documents the architecture, implementation and operations of the 
 
 ## Reliability
 
-- [Disaster Recovery](06-disaster-recovery.md)
-- [Testing](07-testing.md)
-- [Cost Estimation](08-cost-estimation.md)
-- [Runbook](09-runbook.md)
+- [Disaster Recovery](07-disaster-recovery.md)
+- [Testing](08-testing.md)
+- [Cost Estimation](09-cost-estimation.md)
+- [Runbook](10-runbook.md)
+
+## Operations
+
+- [GitHub Actions Setup](06-github-actions-setup.md)
 
 ## Architecture Decision Records
 
@@ -25,7 +29,5 @@ This directory documents the architecture, implementation and operations of the 
 
 ## Diagrams
 
-- [System context](images/system-context.png)
-- [Deployment flow](images/deployment-flow.png)
-- [Network detail](images/network-detail.png)
+- [Architecture overview](images/architecture-overview.png)
 - [Architecture diagram - editable source](images/architecture-overview.drawio)

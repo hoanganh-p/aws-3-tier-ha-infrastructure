@@ -15,28 +15,16 @@
 | SNS | Notification delivery |
 | ECR Public | Registry and data transfer |
 
-## Development optimization
-
-The development environment uses:
-
-- One NAT Gateway.
-- One desired EC2 instance.
-- No RDS Multi-AZ.
-- One-day backup retention.
-- No deletion protection.
-- T4g and t3/t4g burstable instances.
-
 ## Production cost drivers
 
-The production environment increases cost with:
-
-- Two NAT Gateways.
-- Two or more EC2 instances.
+- Two NAT Gateways (HA).
+- Two or more EC2 instances (ASG).
 - RDS Multi-AZ.
 - Performance Insights.
 - Enhanced RDS monitoring.
 - Thirty-day backup retention.
 - CloudWatch logging and alarms.
+- T4g/t3 burstable instances (cost-optimized).
 
 ## Cost workflow
 
@@ -59,5 +47,5 @@ Tag all resources with project and environment tags so costs can be filtered by 
 - Delete old container images.
 - Review CloudWatch log retention.
 - Review RDS backup and storage growth.
-- Check for idle development environments.
+- Check for idle non-production environments.
 - Enable budgets and cost anomaly alerts.

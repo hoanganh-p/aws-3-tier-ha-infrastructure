@@ -6,11 +6,11 @@ on:
       environment:
         description: 'Environment to destroy'
         required: true
-        default: 'production'
+        default: 'prod'
         type: choice
         options:
-          - production
-          - development
+          - prod
+          - dev
       confirm:
         description: 'Type "DESTROY" to confirm'
         required: true
@@ -29,7 +29,7 @@ env:
 jobs:
   destroy:
     name: Destroy Terraform Infrastructure
-    environment: ${{ github.event.inputs.environment || 'production' }}
+    environment: ${{ github.event.inputs.environment || 'prod' }}
     if: github.event.inputs.confirm == 'DESTROY'
     runs-on: ubuntu-latest
     steps:

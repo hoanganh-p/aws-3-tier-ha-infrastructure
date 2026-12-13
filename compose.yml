@@ -1,6 +1,6 @@
 # Base configuration - shared between dev and prod
 # Frontend is now hosted on S3 + CloudFront (production only)
-# Database is now on RDS (production) - for local dev, use docker-compose.dev.yml
+# Database is now on RDS (production) - for local dev, use compose.override.yml
 services:
   backend:
     # Image defined in override files
