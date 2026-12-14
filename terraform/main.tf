@@ -87,6 +87,7 @@ module "asg" {
   volume_size                = var.volume_size
   metrics_interval           = var.metrics_interval
   aws_region                 = var.aws_region
+  environment                = var.environment
   asg_min_size               = var.asg_min_size
   asg_max_size               = var.asg_max_size
   asg_desired_capacity       = var.asg_desired_capacity

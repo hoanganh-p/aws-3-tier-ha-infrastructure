@@ -34,7 +34,7 @@ Local estimate:
 
 ```bash
 make cost-estimate
-make cost-estimate ENV=production --detailed
+make cost-estimate ENV=prod --detailed
 ```
 
 Tag all resources with project and environment tags so costs can be filtered by `Project`, `Environment` and `ManagedBy`.

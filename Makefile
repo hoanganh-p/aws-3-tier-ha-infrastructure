@@ -2,7 +2,7 @@
 # Usage: make <target> [VAR=value]
 #
 # Common variables:
-#   ENV=production             Deployment environment (default: production)
+#   ENV=prod             Deployment environment (default: prod)
 #   TAG=latest|v1.2.3|sha-abc  Docker image tag (default: latest)
 #   DRY_RUN=true|false         Simulate without changes (default: false)
 #   VERBOSE=true|false         Verbose output (default: false)
@@ -10,7 +10,7 @@
 .PHONY: help deploy rollback health-check validate plan bootstrap-state apply destroy drift-check cost-estimate backup-db rotate-secrets cleanup-images check-health fetch-logs test lint ci-local
 
 # Default values
-ENV ?= production
+ENV ?= prod
 TAG ?= latest
 DRY_RUN ?= false
 VERBOSE ?= false
@@ -48,22 +48,22 @@ help: ## Show this help message
 	@grep -E '^(test|lint|ci-local):.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(CYAN)%-20s$(NC) %s\n", $$1, $$2}'
 	@echo ""
 	@echo "$(YELLOW)Variables:$(NC)"
-	@echo "  ENV=production             Deployment environment"
+	@echo "  ENV=prod             Deployment environment"
 	@echo "  TAG=latest|v1.2.3|sha-abc  Docker image tag"
 	@echo "  DRY_RUN=true|false         Simulate without changes"
 	@echo "  VERBOSE=true|false         Verbose output"
 
 # DEPLOYMENT
 
-deploy: ## Deploy application to environment (usage: make deploy ENV=production TAG=v1.2.3)
+deploy: ## Deploy application to environment (usage: make deploy ENV=prod TAG=v1.2.3)
 	@echo "$(GREEN)Deploying to $(ENV) with tag $(TAG)$(NC)"
 	DRY_RUN=$(DRY_RUN) VERBOSE=$(VERBOSE) $(DEPLOY_DIR)/deploy.sh $(ENV) $(TAG) $(if $(filter true,$(DRY_RUN)),--dry-run)
 
-rollback: ## Rollback to previous version (usage: make rollback ENV=production [TAG=v1.2.2])
+rollback: ## Rollback to previous version (usage: make rollback ENV=prod [TAG=v1.2.2])
 	@echo "$(YELLOW)Rolling back $(ENV)$(NC)"
 	$(DEPLOY_DIR)/rollback.sh $(ENV) $(TAG) $(if $(filter true,$(DRY_RUN)),--dry-run)
 
-health-check: ## Run health checks (usage: make health-check ENV=production [pre|post])
+health-check: ## Run health checks (usage: make health-check ENV=prod [pre|post])
 	@echo "$(GREEN)Running health checks for $(ENV)$(NC)"
 	VERBOSE=$(VERBOSE) $(DEPLOY_DIR)/health-check.sh $(ENV) $(word 2,$(filter-out $@,$(MAKECMDGOALS))) $(if $(filter true,$(VERBOSE)),--verbose)
 

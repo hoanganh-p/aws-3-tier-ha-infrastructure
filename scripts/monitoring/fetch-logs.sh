@@ -9,7 +9,7 @@ readonly PROJECT_ROOT="$(dirname "$(dirname "$SCRIPT_DIR")")"
 readonly TERRAFORM_DIR="$PROJECT_ROOT/terraform"
 readonly DEFAULT_REGION="us-east-1"
 
-ENVIRONMENT="${1:-production}"
+ENVIRONMENT="${1:-prod}"
 SERVICE="all"  # all, backend, user-data, compose, rds
 HOURS=1
 FOLLOW=false
@@ -31,7 +31,7 @@ for arg in "$@"; do
 Usage: $0 [environment] [options]
 
 Arguments:
-  environment    Environment (production) [default: production]
+  environment    Environment (prod) [default: prod]
 
 Options:
   --service SVC  Service to fetch logs for (all, backend, user-data, compose, rds) [default: all]

@@ -151,7 +151,7 @@ def deploy_new_password(ssm_client, asg_name: str, region: str, new_password: st
 
 def main():
     parser = argparse.ArgumentParser(description='Rotate database password')
-    parser.add_argument('environment', nargs='?', default='production', choices=['production'])
+    parser.add_argument('environment', nargs='?', default='prod', choices=['prod', 'dev'])
     parser.add_argument('--dry-run', action='store_true', help='Show what would be done')
     parser.add_argument('--no-deploy', action='store_true', help='Skip deploying to instances')
     args = parser.parse_args()

@@ -63,6 +63,12 @@ variable "aws_region" {
   default     = "us-east-1"
 }
 
+variable "environment" {
+  description = "Environment name (prod, dev)"
+  type        = string
+  default     = "prod"
+}
+
 # ASG Scaling Configuration
 variable "asg_min_size" {
   description = "Minimum number of instances in ASG"

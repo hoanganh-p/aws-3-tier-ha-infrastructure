@@ -45,6 +45,7 @@ resource "aws_launch_template" "asg" {
     db_port_param     = "/todo-app/db/port"
     metrics_interval  = var.metrics_interval
     aws_region        = var.aws_region
+    environment       = var.environment
   }))
 
   block_device_mappings {

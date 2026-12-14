@@ -9,7 +9,7 @@ readonly PROJECT_ROOT="$(dirname "$(dirname "$SCRIPT_DIR")")"
 readonly TERRAFORM_DIR="$PROJECT_ROOT/terraform"
 readonly DEFAULT_REGION="us-east-1"
 
-ENVIRONMENT="${1:-production}"
+ENVIRONMENT="${1:-prod}"
 KEEP_COUNT=10
 DRY_RUN=false
 
@@ -26,7 +26,7 @@ for arg in "$@"; do
 Usage: $0 [environment] [options]
 
 Arguments:
-  environment    Environment (production) [default: production]
+  environment    Environment (prod) [default: prod]
 
 Options:
   --keep N       Number of recent images to keep per repository [default: 10]

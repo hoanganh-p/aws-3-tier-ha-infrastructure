@@ -9,7 +9,7 @@ readonly PROJECT_ROOT="$(dirname "$(dirname "$SCRIPT_DIR")")"
 readonly TERRAFORM_DIR="$PROJECT_ROOT/terraform"
 readonly DEFAULT_REGION="us-east-1"
 
-ENVIRONMENT="${1:-production}"
+ENVIRONMENT="${1:-prod}"
 VERBOSE=false
 OUTPUT_JSON=false
 
@@ -22,7 +22,7 @@ for arg in "$@"; do
 Usage: $0 [environment] [options]
 
 Arguments:
-  environment    Environment to check (production) [default: production]
+  environment    Environment to check (prod) [default: prod]
 
 Options:
   --verbose, -v  Verbose output

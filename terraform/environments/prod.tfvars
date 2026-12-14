@@ -1,5 +1,5 @@
 # ─── Production Environment ───────────────────────────────────────────────────────
-environment = "production"
+environment = "prod"
 
 # VPC - HA: 2 NAT Gateways (one per AZ)
 nat_gateways = 2 # ~$64/mo for HA NAT

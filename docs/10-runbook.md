@@ -3,7 +3,7 @@
 ## Deployment
 
 ```bash
-make deploy ENV=production TAG=<git-sha>
+make deploy ENV=prod TAG=<git-sha>
 ```
 
 The deployment applies infrastructure and updates every in-service ASG instance through SSM.
@@ -11,7 +11,7 @@ The deployment applies infrastructure and updates every in-service ASG instance 
 ## Rollback
 
 ```bash
-make rollback ENV=production TAG=<previous-git-sha>
+make rollback ENV=prod TAG=<previous-git-sha>
 ```
 
 Confirm the image exists in ECR before rollback.
@@ -19,7 +19,7 @@ Confirm the image exists in ECR before rollback.
 ## Health check
 
 ```bash
-make health-check ENV=production
+make health-check ENV=prod
 make check-health
 ```
 

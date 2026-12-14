@@ -9,7 +9,7 @@ readonly PROJECT_ROOT="$(dirname "$(dirname "$SCRIPT_DIR")")"
 readonly TERRAFORM_DIR="$PROJECT_ROOT/terraform"
 readonly DEFAULT_REGION="us-east-1"
 
-ENVIRONMENT="${1:-production}"
+ENVIRONMENT="${1:-prod}"
 PREVIOUS_TAG="${2:-}"
 FORCE=false
 
@@ -21,7 +21,7 @@ for arg in "$@"; do
 Usage: $0 [environment] [previous_image_tag] [options]
 
 Arguments:
-  environment           Environment to rollback (production) [default: production]
+  environment           Environment to rollback (prod) [default: prod]
   previous_image_tag    Specific tag to rollback to (optional, uses SSM if not provided)
 
 Options:

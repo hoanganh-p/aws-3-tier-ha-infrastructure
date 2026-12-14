@@ -10,7 +10,7 @@ readonly SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly PROJECT_ROOT="$(dirname "$(dirname "$SCRIPT_DIR")")"
 readonly TERRAFORM_DIR="$PROJECT_ROOT/terraform"
 
-ENVIRONMENT="production"
+ENVIRONMENT="prod"
 AUTO_REMEDIATE=false
 SEND_NOTIFICATION=false
 VERBOSE=false
@@ -20,13 +20,13 @@ for arg in "$@"; do
         --auto-remediate) AUTO_REMEDIATE=true ;;
         --notify) SEND_NOTIFICATION=true ;;
         --verbose|-v) VERBOSE=true ;;
-        production) ENVIRONMENT="$arg" ;;
+        prod) ENVIRONMENT="$arg" ;;
         --help|-h)
             cat <<EOF
 Usage: $0 [environment] [options]
 
 Arguments:
-  environment    Environment to check (production) [default: production]
+  environment    Environment to check (prod) [default: prod]
 
 Options:
   --auto-remediate  Automatically apply drift remediation (USE WITH CAUTION)

@@ -22,7 +22,7 @@ REPOSITORY_PATH="${REPOSITORY_PATH%.git}"
 GITHUB_REPOSITORY="${GITHUB_REPOSITORY:-$REPOSITORY_PATH}"
 
 # Default values
-ENVIRONMENT="${1:-production}"
+ENVIRONMENT="${1:-prod}"
 IMAGE_TAG="${2:-latest}"
 DRY_RUN=false
 
@@ -35,7 +35,7 @@ for arg in "$@"; do
 Usage: $0 [environment] [image_tag] [options]
 
 Arguments:
-  environment    Deployment environment (production) [default: production]
+  environment    Deployment environment (prod) [default: prod]
   image_tag      Docker image tag to deploy [default: latest]
 
 Options:
@@ -50,8 +50,8 @@ Environment Variables:
   DEBUG               Set to "true" for debug output
 
 Examples:
-  $0 production v1.2.3
-  ECR_REPOSITORY=abc123 $0 production sha-abc123
+  $0 prod v1.2.3
+  ECR_REPOSITORY=abc123 $0 prod sha-abc123
 EOF
             exit 0
             ;;

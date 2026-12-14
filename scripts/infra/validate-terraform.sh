@@ -11,20 +11,20 @@ readonly TERRAFORM_DIR="$PROJECT_ROOT/terraform"
 FIX=false
 RUN_PLAN=false
 VERBOSE=false
-ENVIRONMENT="production"
+ENVIRONMENT="prod"
 
 for arg in "$@"; do
     case $arg in
         --fix) FIX=true ;;
         --plan) RUN_PLAN=true ;;
         --verbose|-v) VERBOSE=true ;;
-        production) ENVIRONMENT="$arg" ;;
+        prod) ENVIRONMENT="$arg" ;;
         --help|-h)
             cat <<EOF
 Usage: $0 [options] [environment]
 
 Arguments:
-  environment    Environment to validate (production) [default: production]
+  environment    Environment to validate (prod) [default: prod]
 
 Options:
   --fix         Auto-fix formatting issues (terraform fmt)

@@ -9,7 +9,7 @@ readonly PROJECT_ROOT="$(dirname "$(dirname "$SCRIPT_DIR")")"
 readonly TERRAFORM_DIR="$PROJECT_ROOT/terraform"
 readonly DEFAULT_REGION="us-east-1"
 
-ENVIRONMENT="${1:-production}"
+ENVIRONMENT="${1:-prod}"
 SNAPSHOT_SUFFIX="${2:-manual-$(date +%Y%m%d-%H%M%S)}"
 
 source "$SCRIPT_DIR/../utils/aws-helpers.sh"
